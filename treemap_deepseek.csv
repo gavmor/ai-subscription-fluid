@@ -1,0 +1,11 @@
+provider,model,plan,blended_usd_per_1m_3_to_1_uncached,million_tokens_per_dollar,share_of_area,intel_v5_1,alpha
+Google,Gemini 4 Hydrogen,Ultra 20x,3.0000,15.8175,0.2140,50,0.580
+OpenAI,GPT-6.1 Terra,ChatGPT Plus,2.0000,14.8417,0.2008,47,0.475
+Anthropic,Claude Sonnet 5.5,Claude Pro,4.0000,11.1042,0.1502,52,0.650
+Google,Gemini 4 Neon,Ultra 20x,6.0000,7.9087,0.1070,59,0.895
+OpenAI,GPT-6.2 Sol,ChatGPT Plus,4.0000,7.4208,0.1004,54,0.720
+compute.cheap,DeepSeek V4.1 Flash,pay-as-you-go API,0.1641,6.0938,0.0825,38,0.160
+Anthropic,Claude Opus 5.5,Claude Pro,8.0000,5.5521,0.0751,55,0.755
+Google,Gemini 4 Carbon,Ultra 20x,8.0000,1.9772,0.0268,55,0.755
+OpenAI,GPT-6.3 Astra,ChatGPT Plus,16.0000,1.8552,0.0251,61,0.965
+Anthropic,Claude Fable 5.2,"Ultra, 50% cap",16.0000,1.3366,0.0181,62,1.000
