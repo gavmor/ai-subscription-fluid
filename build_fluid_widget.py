@@ -12,7 +12,10 @@ HERE = Path(__file__).resolve().parent
 OUT = Path.home() / "workspace" / "ai-subscription-fluid" / "fluid_widget.html"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 pvfs_js = (HERE / "pvfs_single.js").read_text()
-mantine_js = (HERE / "switch.bundle.js").read_text()
+# MantineProvider persists color scheme in localStorage; widgets forbid it,
+# so route those calls to an in-memory shim defined before the bundle.
+mantine_js = (HERE / "switch.bundle.js").read_text().replace(
+    "localStorage", "__mantineLS")
 mantine_css = (HERE / "mantine-switch.css").read_text()
 
 fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text);background:var(--hatch-widget-bg);padding:10px 12px;">
@@ -180,6 +183,14 @@ __PVFS_JS__
 })();
 </script>
 <script>
+window.__mantineLS = (function () {
+  var store = {};
+  return {
+    getItem: function (k) { return k in store ? store[k] : null; },
+    setItem: function (k, v) { store[k] = String(v); },
+    removeItem: function (k) { delete store[k]; }
+  };
+})();
 __MANTINE_JS__
 </script>
 """
