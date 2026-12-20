@@ -118,3 +118,15 @@ footer a {
 .gui-host .lil-gui {
   --width: 320px;
 }
+
+.gui-host .lil-gui button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.brush-disc {
+  flex: none;
+  border-radius: 50%;
+}

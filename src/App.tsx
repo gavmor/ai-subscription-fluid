@@ -56,16 +56,26 @@ export function App() {
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {
         if (model.provider !== provider.name) return;
-        const label =
-          `$1 ${model.name} · ${model.tokensPerDollar.toFixed(1)}M tok · ` +
-          `r=${Math.round(spigotRadius(model))}px`;
+        const label = `$1 ${model.name} · ${model.tokensPerDollar.toFixed(1)}M tok`;
         const actions = {
           [label]: () => {
             tankRef.current?.pourDollar(i);
             params.spent += 1;
           },
         };
-        folder.add(actions, label);
+        const controller = folder.add(actions, label);
+        // Show the brush size, don't say it: a disc in the provider
+        // colour whose diameter tracks the nozzle radius.
+        const button = controller.domElement.querySelector('button');
+        if (button) {
+          const d = Math.max(4, Math.min(30, spigotRadius(model) * 0.3));
+          const disc = document.createElement('span');
+          disc.className = 'brush-disc';
+          disc.style.width = `${d}px`;
+          disc.style.height = `${d}px`;
+          disc.style.background = model.color;
+          button.prepend(disc);
+        }
       });
     }
     const timer = window.setInterval(() => {
