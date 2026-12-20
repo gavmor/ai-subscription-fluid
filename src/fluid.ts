@@ -42,7 +42,6 @@ export class FluidTank {
   private width = TANK_WIDTH;
   private height = TANK_HEIGHT;
   private pours: Pour[] = [];
-  showSpigots = false;
   private running: boolean;
   private creamRises = false;
   private substeps = 2;
@@ -284,29 +283,8 @@ export class FluidTank {
       }
     }
     ctx.putImageData(this.img, 0, 0);
-    if (this.showSpigots) this.drawSpigots(ctx);
   }
 
-  private drawSpigots(ctx: CanvasRenderingContext2D): void {
-    ctx.save();
-    ctx.font = '600 11px sans-serif';
-    ctx.textAlign = 'center';
-    MODELS.forEach((model, i) => {
-      const x = this.spigotX(i);
-      const r = spigotRadius(model);
-      ctx.fillStyle = model.color;
-      ctx.globalAlpha = 0.85;
-      ctx.fillRect(x - r, 0, r * 2, 14);
-      ctx.beginPath();
-      ctx.arc(x, 22, Math.min(r, 14), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#888';
-      ctx.fillText(model.name, x, 52);
-      ctx.fillText(`$${model.blendedPrice}/M`, x, 65);
-    });
-    ctx.restore();
-  }
 
   private toSim(e: PointerEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect();

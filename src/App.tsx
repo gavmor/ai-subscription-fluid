@@ -42,7 +42,6 @@ export function App() {
       setFullscreen(fs);
       const tank = tankRef.current;
       if (!tank) return;
-      tank.showSpigots = fs;
       if (fs) tank.resize(window.innerWidth, window.innerHeight);
       else tank.resize(TANK_WIDTH, TANK_HEIGHT);
     };
@@ -146,6 +145,35 @@ export function App() {
         <div class="tank-wrap" ref={wrapRef}>
           <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
           {fullscreen && <div class="fs-title">{headline}</div>}
+          {fullscreen && (
+            <div class="spigot-row" aria-hidden="true">
+              {MODELS.map((model) => {
+                const r = spigotRadius(model);
+                const disc = Math.min(2 * r, 36);
+                return (
+                  <div class="spigot" key={model.name}>
+                    <div
+                      class="spigot-bar"
+                      style={{
+                        width: `${Math.min(2 * r, 72)}px`,
+                        background: model.color,
+                      }}
+                    />
+                    <div
+                      class="spigot-disc"
+                      style={{
+                        width: `${disc}px`,
+                        height: `${disc}px`,
+                        background: model.color,
+                      }}
+                    />
+                    <div class="spigot-name">{model.name}</div>
+                    <div class="spigot-price">${model.blendedPrice}/M</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div class="gui-host" ref={guiRef} />
           <div class="controls">
           {PROVIDERS.map((p) => (

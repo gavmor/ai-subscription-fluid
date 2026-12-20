@@ -128,7 +128,7 @@ footer a {
 
 .fs-title {
   position: absolute;
-  top: 14px;
+  top: 88px;
   left: 16px;
   z-index: 5;
   pointer-events: none;
@@ -136,4 +136,48 @@ footer a {
   font-weight: 700;
   color: var(--text);
   text-shadow: 0 1px 8px var(--bg), 0 0 2px var(--bg);
+}
+
+/* Spigots are DOM, not canvas paint: redrawing vector shapes over a
+   full-screen putImageData every frame flickers on Android Chrome. */
+.spigot-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.spigot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.spigot-bar {
+  height: 12px;
+  opacity: 0.85;
+}
+
+.spigot-disc {
+  border-radius: 50%;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+
+.spigot-name {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted, #888);
+  text-shadow: 0 1px 4px var(--bg);
+}
+
+.spigot-price {
+  font-size: 10px;
+  color: var(--muted, #888);
+  text-shadow: 0 1px 4px var(--bg);
 }
