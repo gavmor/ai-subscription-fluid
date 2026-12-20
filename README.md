@@ -14,8 +14,9 @@ Ten AI models rendered as immiscible fluids in a tank.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
   $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's
-  spigot pours another $1; the nozzle disc's size shows the brush radius,
-  which tracks tokens per dollar. The headline counts the dollars poured.
+  spigot pours another $1 in a universal 1.2 seconds; the nozzle disc's
+  size shows the brush radius, set by blended API price (area proportional
+  to tokens per API dollar). The headline counts the dollars poured.
   Full screen hides the page controls — Cream rises, Running, Stir, Reset,
   and Exit live in the lil-gui menu's Tank folder, above the spigots. The
   menu starts closed on phone-sized screens.

@@ -34,8 +34,13 @@ export interface FrameStats {
 interface Pour {
   modelIndex: number;
   remaining: number;
-  perFrame: number;
+  /** Particles per second; every $1 pour lasts POUR_SECONDS. */
+  rate: number;
+  carry: number;
 }
+
+/** Universal pour duration: every $1 takes this long, any model. */
+const POUR_SECONDS = 1.2;
 
 export class FluidTank {
   private sim: number | null = null;
@@ -131,20 +136,19 @@ export class FluidTank {
 
   /**
    * Pour $1 of a model from its spigot. Particle count is the model's
-   * tokens-per-dollar on the tank scale; nozzle radius comes from its
-   * blended API price, and pour duration scales with the subscription
-   * multiple (tokens x price), so subsidised volume takes longer to
-   * deliver through the same-priced nozzle.
+   * tokens-per-dollar on the tank scale and nozzle radius comes from
+   * its blended API price, but duration is a universal constant:
+   * every $1 pours in POUR_SECONDS, so stream density carries the
+   * volume difference.
    */
   pourDollar(modelIndex: number): void {
     const model = MODELS[modelIndex];
     const total = particlesPerDollar(model, TOTAL_PARTICLES, SUM);
-    const multiple = model.tokensPerDollar * model.blendedPrice;
-    const durationFrames = Math.max(18, Math.round(multiple * 2.4));
     this.pours.push({
       modelIndex,
       remaining: total,
-      perFrame: Math.max(1, Math.ceil(total / durationFrames)),
+      rate: total / POUR_SECONDS,
+      carry: 0,
     });
   }
 
@@ -156,13 +160,16 @@ export class FluidTank {
     return ((modelIndex + 0.5) * this.width) / MODELS.length;
   }
 
-  private emitPours(): void {
+  private emitPours(dtSeconds: number): void {
     if (this.sim === null || this.pours.length === 0) return;
     for (const pour of this.pours) {
       const model = MODELS[pour.modelIndex];
       const r = spigotRadius(model);
       const x = this.spigotX(pour.modelIndex);
-      const n = Math.min(pour.remaining, pour.perFrame);
+      pour.carry += pour.rate * dtSeconds;
+      const n = Math.min(pour.remaining, Math.floor(pour.carry));
+      pour.carry -= n;
+      if (n === 0) continue;
       const added = Module._pvfs_add_particles_vel!(
         this.sim, n, pour.modelIndex, x - r, 24, x + r, 36, 0, 3, 1.5,
       );
@@ -206,13 +213,15 @@ export class FluidTank {
   }
 
   private loop = (now: number): void => {
+    let dtSeconds = 1 / 60;
     if (this.lastFrame) {
       const dt = now - this.lastFrame;
+      dtSeconds = Math.min(dt / 1000, 0.05);
       if (dt > 26 && this.substeps > 1) this.substeps = 1;
       else if (dt < 15 && this.substeps < 2) this.substeps = 2;
     }
     this.lastFrame = now;
-    this.draw();
+    this.draw(dtSeconds);
     this.fpsFrames++;
     if (!this.fpsSince) this.fpsSince = now;
     if (now - this.fpsSince >= 500) {
@@ -227,7 +236,7 @@ export class FluidTank {
     this.raf = requestAnimationFrame(this.loop);
   };
 
-  private draw(): void {
+  private draw(dtSeconds: number): void {
     const ctx = this.canvas.getContext('2d')!;
     if (this.sim === null) {
       ctx.clearRect(0, 0, this.width, this.height);
@@ -238,7 +247,7 @@ export class FluidTank {
     }
     const sim = this.sim;
     if (this.running) {
-      this.emitPours();
+      this.emitPours(dtSeconds);
       const t0 = performance.now();
       for (let s = 0; s < this.substeps; s++) {
         // Drag must be applied before update_before_collisions, or

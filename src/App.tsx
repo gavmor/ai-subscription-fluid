@@ -231,7 +231,8 @@ export function App() {
           models sink — or invert it with the Cream rises switch. Spigot width is API price
           alone; volume per $1 is the subscription multiple divided by that price — DeepSeek's
           nozzle is widest ($0.1641/M) but its multiple is 1.0x, so its $1 is 6.1M tokens,
-          while Hydrogen's narrower nozzle pours for ~47x longer. Shares are of summed
+          while Hydrogen's narrower nozzle delivers 15.8M in the same 1.2 seconds every
+          $1 pour takes. Shares are of summed
           exclusive-use maxima: models sharing one subscription pool cannot all realise their
           maxima at once.
         </p>
