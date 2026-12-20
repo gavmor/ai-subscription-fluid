@@ -2,7 +2,7 @@
 
 Ten AI models rendered as immiscible fluids in a tank.
 
-- **Particle count = volume**: each model's share of 10,000 particles is
+- **Particle count = volume**: each model's share of 22,000 particles is
   proportional to its hypothetical exclusive-use tokens per fee dollar
   (3:1 uncached input/output ruler, best plan per model, Wokey median
   quota measurements, December 2026).
