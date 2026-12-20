@@ -9,7 +9,8 @@ Ten AI models rendered as immiscible fluids in a tank.
 - **Density = intelligence**: material mass is `0.25 * 6^((intel-38)/24)`
   on Artificial Analysis Intelligence Index v5.1 scores, so smarter models
   sink and DeepSeek V4.1 Flash (Intel 38, pay-as-you-go via compute.cheap)
-  floats on top.
+  floats on top. The **Cream rises** toggle inverts density
+  (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
 - Colour is provider; opacity also encodes intelligence. Drag to stir;
   labels sit at each fluid's centroid.
 

@@ -15,11 +15,12 @@ pvfs_js = (HERE / "pvfs_single.js").read_text()
 
 fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text);background:var(--hatch-widget-bg);padding:10px 12px;">
 <div style="font-weight:700;font-size:15px;">Volumes as fluid</div>
-<div style="font-size:12.5px;color:var(--hatch-widget-muted);margin:2px 0 6px;">Particle count = tokens per $1. Density = intelligence, so smarter models sink and DeepSeek floats. Drag to stir.</div>
+<div style="font-size:12.5px;color:var(--hatch-widget-muted);margin:2px 0 6px;"><span id="mode">Density = intelligence, so smarter models sink and DeepSeek floats.</span> Drag to stir.</div>
 <canvas id="c" width="760" height="500" style="width:100%;height:auto;display:block;border:2px solid var(--hatch-widget-border);border-radius:6px;touch-action:none;cursor:grab;"></canvas>
 <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--hatch-widget-muted);margin-top:6px;flex-wrap:wrap;">
 <span><span style="color:#3a6bc2;">■</span> Google</span><span><span style="color:#2e7d6b;">■</span> OpenAI</span><span><span style="color:#c25e3a;">■</span> Anthropic</span><span><span style="color:#7a4fa3;">■</span> compute.cheap</span>
 <span style="margin-left:auto;"></span>
+<button id="cream" aria-pressed="false" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Cream rises</button>
 <button id="stir" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Stir</button>
 <button id="reset" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Reset</button>
 <button id="pause" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Pause</button>
@@ -43,7 +44,7 @@ __PVFS_JS__
   var cv = document.getElementById("c"), ctx = cv.getContext("2d");
   var sim = null, running = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var labels = DATA.map(function () { return null; });
-  var frame = 0, pointer = null, substeps = 2, lastFrame = 0;
+  var frame = 0, pointer = null, substeps = 2, lastFrame = 0, creamRises = false;
   var COLORS = DATA.map(function (d) {
     var n = parseInt(d[4].slice(1), 16);
     var alpha = 0.35 + 0.65 * (d[3] - 38) / 24;
@@ -51,7 +52,9 @@ __PVFS_JS__
   });
   var ink = getComputedStyle(document.documentElement).getPropertyValue("--hatch-widget-text") || "#1a1a1a";
 
-  function mass(intel) { return 0.25 * Math.pow(6, (intel - 38) / 24); }
+  function mass(intel) {
+    return 0.25 * Math.pow(6, (creamRises ? 62 - intel : intel - 38) / 24);
+  }
 
   function init() {
     if (sim !== null && Module._pvfs_delete_sim) Module._pvfs_delete_sim(sim);
@@ -62,9 +65,9 @@ __PVFS_JS__
     });
     Module._pvfs_set_parameters(sim, 8, 0, 0.1, 2,
       mass(DATA[0][3]), mass(DATA[1][3]), mass(DATA[2][3]), mass(DATA[3][3]));
-    // Pour in density order: densest (smartest) bands at the bottom.
+    // Pour in density order: heaviest bands at the bottom.
     var order = DATA.map(function (d, i) { return i; })
-      .sort(function (a, b) { return DATA[b][3] - DATA[a][3]; });
+      .sort(function (a, b) { return mass(DATA[b][3]) - mass(DATA[a][3]); });
     var fillH = 440, yBottom = H - 6;
     order.forEach(function (i) {
       var d = DATA[i], n = Math.round(TOTAL * d[2] / SUM);
@@ -152,6 +155,16 @@ __PVFS_JS__
     pointer.x = p[0]; pointer.y = p[1];
   });
   cv.addEventListener("pointerup", function () { pointer = null; });
+  var creamBtn = document.getElementById("cream");
+  creamBtn.onclick = function () {
+    creamRises = !creamRises;
+    creamBtn.setAttribute("aria-pressed", creamRises ? "true" : "false");
+    creamBtn.style.fontWeight = creamRises ? "700" : "400";
+    document.getElementById("mode").textContent = creamRises
+      ? "Density inverted: smarter models are lighter, so the cream rises and DeepSeek sinks."
+      : "Density = intelligence, so smarter models sink and DeepSeek floats.";
+    if (sim !== null) init();
+  };
   document.getElementById("stir").onclick = function () {
     if (sim !== null) Module._pvfs_vortex_sim(sim, W / 2, H - 170, 420, 2.2);
   };
