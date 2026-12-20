@@ -12,6 +12,8 @@ HERE = Path(__file__).resolve().parent
 OUT = Path.home() / "workspace" / "ai-subscription-fluid" / "fluid_widget.html"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 pvfs_js = (HERE / "pvfs_single.js").read_text()
+mantine_js = (HERE / "switch.bundle.js").read_text()
+mantine_css = (HERE / "mantine-switch.css").read_text()
 
 fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text);background:var(--hatch-widget-bg);padding:10px 12px;">
 <div style="font-weight:700;font-size:15px;">Volumes as fluid</div>
@@ -20,7 +22,7 @@ fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--
 <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--hatch-widget-muted);margin-top:6px;flex-wrap:wrap;">
 <span><span style="color:#3a6bc2;">■</span> Google</span><span><span style="color:#2e7d6b;">■</span> OpenAI</span><span><span style="color:#c25e3a;">■</span> Anthropic</span><span><span style="color:#7a4fa3;">■</span> compute.cheap</span>
 <span style="margin-left:auto;"></span>
-<button id="cream" aria-pressed="false" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Cream rises</button>
+<style>__MANTINE_CSS__</style><span id="cream-switch"></span>
 <button id="stir" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Stir</button>
 <button id="reset" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Reset</button>
 <button id="pause" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Pause</button>
@@ -152,16 +154,13 @@ __PVFS_JS__
     pointer.x = p[0]; pointer.y = p[1];
   });
   cv.addEventListener("pointerup", function () { pointer = null; });
-  var creamBtn = document.getElementById("cream");
-  creamBtn.onclick = function () {
-    creamRises = !creamRises;
-    creamBtn.setAttribute("aria-pressed", creamRises ? "true" : "false");
-    creamBtn.style.fontWeight = creamRises ? "700" : "400";
+  document.addEventListener("cream-rises", function (e) {
+    creamRises = e.detail;
     document.getElementById("mode").textContent = creamRises
       ? "Density inverted: smarter models are lighter, so the cream rises and DeepSeek sinks."
       : "Density = intelligence, so smarter models sink and DeepSeek floats.";
     if (sim !== null) init();
-  };
+  });
   document.getElementById("stir").onclick = function () {
     if (sim !== null) Module._pvfs_vortex_sim(sim, W / 2, H - 170, 420, 2.2);
   };
@@ -180,7 +179,12 @@ __PVFS_JS__
   waitReady();
 })();
 </script>
+<script>
+__MANTINE_JS__
+</script>
 """
 
-OUT.write_text(fragment.replace("__PVFS_JS__", pvfs_js))
+OUT.write_text(fragment.replace("__PVFS_JS__", pvfs_js)
+                       .replace("__MANTINE_CSS__", mantine_css)
+                       .replace("__MANTINE_JS__", mantine_js))
 print(OUT, OUT.stat().st_size, "bytes")
