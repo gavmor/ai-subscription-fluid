@@ -23,8 +23,8 @@ Data: `treemap_deepseek.csv`.
 
 Vite + pnpm + Preact + TypeScript. Mantine (`@mantine/core`) provides the
 Cream rises Switch and buttons, running on Preact via `react` ->
-`preact/compat` aliases in `vite.config.ts`; only the Switch, InlineInput,
-and Button stylesheets are imported. `src/fluid.ts` owns the sim, render
+`preact/compat` aliases in `vite.config.ts`; the full Mantine stylesheet is imported (per-component CSS
+omits the default CSS variables the components paint with). `src/fluid.ts` owns the sim, render
 loop, and pointer stirring; `src/data.ts` is the model table.
 
 ```sh
