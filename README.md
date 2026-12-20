@@ -11,7 +11,14 @@ Ten AI models rendered as immiscible fluids in a tank.
   sink and DeepSeek V4.1 Flash (Intel 38, pay-as-you-go via compute.cheap)
   floats on top. The **Cream rises** Mantine Switch inverts density
   (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
-- Colour is provider; opacity also encodes intelligence. Drag to stir;
+- Colour is provider; opacity also encodes intelligence. Drag to stir.
+- The initial tank is **$10 of inference**: $1 of each model ($3 Google,
+  $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's
+  spigot pours another $1; the nozzle disc's size shows the brush radius,
+  which tracks tokens per dollar. The headline counts the dollars poured.
+  Full screen hides the page controls — Cream rises, Running, Stir, Reset,
+  and Exit live in the lil-gui menu's Tank folder, above the spigots. The
+  menu starts closed on phone-sized screens.
 
 Caveats: Claude Fable is capped at half of Claude Ultra's weekly pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
@@ -23,9 +30,11 @@ Data: `treemap_deepseek.csv`.
 
 Vite + pnpm + Preact + TypeScript. Mantine (`@mantine/core`) provides the
 Cream rises Switch and buttons, running on Preact via `react` ->
-`preact/compat` aliases in `vite.config.ts`; the full Mantine stylesheet is imported (per-component CSS
-omits the default CSS variables the components paint with). `src/fluid.ts` owns the sim, render
-loop, and pointer stirring; `src/data.ts` is the model table.
+`preact/compat` aliases in `vite.config.ts`; the full Mantine stylesheet is
+imported (per-component CSS omits the default CSS variables the components
+paint with). lil-gui provides the full-screen spigot menu. `src/fluid.ts`
+owns the sim, render loop, and pointer stirring; `src/data.ts` is the model
+table; `src/App.tsx` owns the page, headline, and menu.
 
 ```sh
 pnpm install
