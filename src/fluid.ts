@@ -156,16 +156,12 @@ export class FluidTank {
     return this.sim === null ? 0 : Module._pvfs_get_particle_count!(this.sim);
   }
 
-  private spigotX(modelIndex: number): number {
-    return ((modelIndex + 0.5) * this.width) / MODELS.length;
-  }
-
   private emitPours(dtSeconds: number): void {
     if (this.sim === null || this.pours.length === 0) return;
     for (const pour of this.pours) {
       const model = MODELS[pour.modelIndex];
       const r = spigotRadius(model);
-      const x = this.spigotX(pour.modelIndex);
+      const x = 48; // every model pours from the top-left corner
       pour.carry += pour.rate * dtSeconds;
       const n = Math.min(pour.remaining, Math.floor(pour.carry));
       pour.carry -= n;

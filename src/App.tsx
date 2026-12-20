@@ -22,6 +22,7 @@ export function App() {
   const [stats, setStats] = useState<FrameStats | null>(null);
   // Extra dollars poured via spigots, beyond the initial $1 per model.
   const [spent, setSpent] = useState(0);
+  const [lastPour, setLastPour] = useState<number | null>(null);
   const dollars = MODELS.length + spent;
   const headline = `You're looking at $${dollars} of inference`;
 
@@ -94,6 +95,7 @@ export function App() {
         const actions = {
           [label]: () => {
             tankRef.current?.pourDollar(i);
+            setLastPour(i);
             params.spent += 1;
             setSpent((value) => value + 1);
           },
@@ -147,25 +149,17 @@ export function App() {
         <div class="tank-wrap" ref={wrapRef}>
           <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
           {fullscreen && <div class="fs-title">{headline}</div>}
-          {fullscreen && (
-            <div class="spigot-row" aria-hidden="true">
-              {MODELS.map((model) => {
-                const r = spigotRadius(model);
-                const disc = Math.max(4, Math.min(24, 2 * r * 0.18));
-                return (
-                  <div class="spigot" key={model.name}>
-                    <div
-                      class="spigot-disc"
-                      style={{
-                        width: `${disc}px`,
-                        height: `${disc}px`,
-                        background: model.color,
-                      }}
-                    />
-                    <div class="spigot-name">{model.name}</div>
-                  </div>
-                );
-              })}
+          {fullscreen && lastPour !== null && (
+            <div class="corner-nozzle" aria-hidden="true">
+              <div
+                class="spigot-disc"
+                style={{
+                  width: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
+                  height: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
+                  background: MODELS[lastPour].color,
+                }}
+              />
+              <div class="spigot-name">{MODELS[lastPour].name}</div>
             </div>
           )}
           <div class="gui-host" ref={guiRef} />
