@@ -25,7 +25,7 @@ fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--
 <button id="reset" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Reset</button>
 <button id="pause" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Pause</button>
 </div>
-<div style="font-size:11.5px;color:var(--hatch-widget-muted);margin-top:5px;">Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly and inlined. Labels sit at each fluid's centroid. <span id="fps"></span></div>
+<div style="font-size:11.5px;color:var(--hatch-widget-muted);margin-top:5px;">Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly and inlined. Models: Hydrogen 15.8M·50, Terra 14.8M·47, Sonnet 11.1M·52, Neon 7.9M·59, Sol 7.4M·54, DeepSeek 6.1M·38, Opus 5.6M·55, Carbon 2.0M·55, Astra 1.9M·61, Fable 1.3M·62 (tokens/$1 · intelligence). <span id="fps"></span></div>
 </div>
 <script>var Module = {};</script>
 <script>
@@ -43,7 +43,6 @@ __PVFS_JS__
   var SUM = DATA.reduce(function (s, d) { return s + d[2]; }, 0);
   var cv = document.getElementById("c"), ctx = cv.getContext("2d");
   var sim = null, running = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var labels = DATA.map(function () { return null; });
   var frame = 0, pointer = null, substeps = 2, lastFrame = 0, creamRises = false;
   var fpsFrames = 0, fpsSince = 0, simMs = 0;
   // Precomputed ABGR pixels for ImageData rendering (little-endian).
@@ -79,7 +78,6 @@ __PVFS_JS__
       Module._pvfs_add_particles(sim, n, i, 8, yBottom - bandH, W - 8, yBottom);
       yBottom -= bandH;
     });
-    labels = DATA.map(function () { return null; });
   }
 
   function draw() {
@@ -105,8 +103,6 @@ __PVFS_JS__
     var ids = new Uint8Array(Module.HEAPU8.buffer,
       Module._pvfs_get_particle_material_ids(sim), count);
     buf32.fill(0);
-    var wantSums = frame % 10 === 0;
-    var sums = wantSums ? DATA.map(function () { return [0, 0, 0]; }) : null;
     for (var i = 0; i < count; i++) {
       var px = PIXELS[ids[i]];
       var x = pos[i * 2] | 0, y = pos[i * 2 + 1] | 0;
@@ -116,36 +112,9 @@ __PVFS_JS__
         buf32[o - 1] = px; buf32[o] = px; buf32[o + 1] = px;
         buf32[o + W - 1] = px; buf32[o + W] = px; buf32[o + W + 1] = px;
       }
-      if (wantSums) {
-        var a = sums[ids[i]]; a[0] += pos[i * 2]; a[1] += pos[i * 2 + 1]; a[2]++;
-      }
     }
     ctx.putImageData(img, 0, 0);
     frame++;
-    if (wantSums) {
-      sums.forEach(function (a, i) {
-        if (!a[2]) return;
-        var cx = a[0] / a[2], cy = a[1] / a[2];
-        labels[i] = labels[i]
-          ? [labels[i][0] * 0.7 + cx * 0.3, labels[i][1] * 0.7 + cy * 0.3]
-          : [cx, cy];
-      });
-    }
-    ctx.font = "600 12.5px sans-serif"; ctx.textAlign = "center";
-    DATA.forEach(function (d, i) {
-      if (!labels[i]) return;
-      var text = d[1] + " " + d[2].toFixed(1) + "M · " + d[3];
-      var w = ctx.measureText(text).width + 12;
-      var x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, labels[i][0]));
-      var y = Math.max(14, Math.min(H - 8, labels[i][1]));
-      ctx.fillStyle = "rgba(255,255,255,0.82)";
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 11, w, 20, 5);
-      else ctx.rect(x - w / 2, y - 11, w, 20);
-      ctx.fill();
-      ctx.fillStyle = "#1a1a1a";
-      ctx.fillText(text, x, y + 3.5);
-    });
   }
 
   function loop(now) {
