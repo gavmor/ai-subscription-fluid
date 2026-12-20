@@ -25,7 +25,7 @@ fragment = """<div style="box-sizing:border-box;font-family:inherit;color:var(--
 <button id="reset" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Reset</button>
 <button id="pause" style="background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border);border-radius:6px;padding:3px 12px;cursor:pointer;">Pause</button>
 </div>
-<div style="font-size:11.5px;color:var(--hatch-widget-muted);margin-top:5px;">Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly and inlined. Labels sit at each fluid's centroid.</div>
+<div style="font-size:11.5px;color:var(--hatch-widget-muted);margin-top:5px;">Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly and inlined. Labels sit at each fluid's centroid. <span id="fps"></span></div>
 </div>
 <script>var Module = {};</script>
 <script>
@@ -45,11 +45,15 @@ __PVFS_JS__
   var sim = null, running = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var labels = DATA.map(function () { return null; });
   var frame = 0, pointer = null, substeps = 2, lastFrame = 0, creamRises = false;
-  var COLORS = DATA.map(function (d) {
+  var fpsFrames = 0, fpsSince = 0, simMs = 0;
+  // Precomputed ABGR pixels for ImageData rendering (little-endian).
+  var PIXELS = DATA.map(function (d) {
     var n = parseInt(d[4].slice(1), 16);
-    var alpha = 0.35 + 0.65 * (d[3] - 38) / 24;
-    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha.toFixed(2) + ")";
+    var alpha = Math.round(255 * (0.35 + 0.65 * (d[3] - 38) / 24));
+    return ((alpha << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
   });
+  var img = ctx.createImageData(W, H);
+  var buf32 = new Uint32Array(img.data.buffer);
   var ink = getComputedStyle(document.documentElement).getPropertyValue("--hatch-widget-text") || "#1a1a1a";
 
   function mass(intel) {
@@ -86,25 +90,39 @@ __PVFS_JS__
       return;
     }
     if (running) {
+      var t0 = performance.now();
       for (var s = 0; s < substeps; s++) {
         if (pointer) Module._pvfs_drag_particles(sim, pointer.x, pointer.y, 120, pointer.vx, pointer.vy);
         Module._pvfs_update_sim_before_collisions(sim, 1.0);
         Module._pvfs_update_sim_after_collisions(sim, 1.0);
       }
       if (pointer) { pointer.vx *= 0.6; pointer.vy *= 0.6; }
+      simMs = simMs * 0.9 + (performance.now() - t0) * 0.1;
     }
     var count = Module._pvfs_get_particle_count(sim);
     var pos = new Float32Array(Module.HEAPF32.buffer,
       Module._pvfs_get_particle_positions(sim), count * 2);
     var ids = new Uint8Array(Module.HEAPU8.buffer,
       Module._pvfs_get_particle_material_ids(sim), count);
-    var sums = DATA.map(function () { return [0, 0, 0]; });
+    buf32.fill(0);
+    var wantSums = frame % 10 === 0;
+    var sums = wantSums ? DATA.map(function () { return [0, 0, 0]; }) : null;
     for (var i = 0; i < count; i++) {
-      ctx.fillStyle = COLORS[ids[i]];
-      ctx.fillRect(pos[i * 2] - 2.2, pos[i * 2 + 1] - 2.2, 4.4, 4.4);
-      var a = sums[ids[i]]; a[0] += pos[i * 2]; a[1] += pos[i * 2 + 1]; a[2]++;
+      var px = PIXELS[ids[i]];
+      var x = pos[i * 2] | 0, y = pos[i * 2 + 1] | 0;
+      if (x > 1 && x < W - 2 && y > 1 && y < H - 2) {
+        var o = y * W + x;
+        buf32[o - W - 1] = px; buf32[o - W] = px; buf32[o - W + 1] = px;
+        buf32[o - 1] = px; buf32[o] = px; buf32[o + 1] = px;
+        buf32[o + W - 1] = px; buf32[o + W] = px; buf32[o + W + 1] = px;
+      }
+      if (wantSums) {
+        var a = sums[ids[i]]; a[0] += pos[i * 2]; a[1] += pos[i * 2 + 1]; a[2]++;
+      }
     }
-    if (frame++ % 10 === 0) {
+    ctx.putImageData(img, 0, 0);
+    frame++;
+    if (wantSums) {
       sums.forEach(function (a, i) {
         if (!a[2]) return;
         var cx = a[0] / a[2], cy = a[1] / a[2];
@@ -137,7 +155,17 @@ __PVFS_JS__
       else if (dt < 15 && substeps < 2) substeps = 2;
     }
     lastFrame = now;
-    draw(); requestAnimationFrame(loop);
+    draw();
+    fpsFrames++;
+    if (!fpsSince) fpsSince = now;
+    if (now - fpsSince >= 500) {
+      var fps = Math.round(fpsFrames * 1000 / (now - fpsSince));
+      document.getElementById("fps").textContent =
+        fps + " fps · " + substeps + (substeps > 1 ? " steps" : " step") +
+        "/frame · sim " + simMs.toFixed(1) + " ms.";
+      fpsFrames = 0; fpsSince = now;
+    }
+    requestAnimationFrame(loop);
   }
   function toSim(e) {
     var r = cv.getBoundingClientRect();
