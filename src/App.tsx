@@ -113,6 +113,7 @@ export function App() {
         }
       });
     }
+    if (window.innerWidth < 760 || window.innerHeight < 520) gui.close();
     const timer = window.setInterval(() => {
       params.particles = tankRef.current?.particleCount ?? 0;
     }, 500);
@@ -150,16 +151,9 @@ export function App() {
             <div class="spigot-row" aria-hidden="true">
               {MODELS.map((model) => {
                 const r = spigotRadius(model);
-                const disc = Math.min(2 * r, 36);
+                const disc = Math.max(4, Math.min(24, 2 * r * 0.18));
                 return (
                   <div class="spigot" key={model.name}>
-                    <div
-                      class="spigot-bar"
-                      style={{
-                        width: `${Math.min(2 * r, 72)}px`,
-                        background: model.color,
-                      }}
-                    />
                     <div
                       class="spigot-disc"
                       style={{
@@ -169,7 +163,6 @@ export function App() {
                       }}
                     />
                     <div class="spigot-name">{model.name}</div>
-                    <div class="spigot-price">${model.blendedPrice}/M</div>
                   </div>
                 );
               })}
