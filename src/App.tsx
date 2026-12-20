@@ -136,7 +136,8 @@ export function App() {
       <div class="card">
         <div class="title">{headline}</div>
         <div class="subtitle">
-          Particle count = tokens per $1.{' '}
+          $1 of each of ten models to start — $3 Google, $3 OpenAI,
+          $3 Anthropic, $1 compute.cheap. Particle count = tokens per $1.{' '}
           {creamRises
             ? 'Density inverted: smarter models are lighter, so the cream rises and DeepSeek sinks.'
             : 'Density = intelligence, so smarter models sink and DeepSeek floats.'}{' '}
