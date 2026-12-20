@@ -49,9 +49,34 @@ export function App() {
   useEffect(() => {
     if (!fullscreen || !guiRef.current) return;
     const gui = new GUI({ title: '$1 spigots', container: guiRef.current });
-    const params = { spent: 0, particles: 0 };
+    const params = { spent: 0, particles: 0, creamRises, running };
     gui.add(params, 'spent').name('$ spent').listen().disable();
     gui.add(params, 'particles').name('particles').listen().disable();
+    // Main controls live in the menu during full screen; the page
+    // control bar is hidden so nothing covers the canvas.
+    const tank = gui.addFolder('Tank');
+    tank
+      .add(params, 'creamRises')
+      .name('Cream rises')
+      .onChange((value: boolean) => {
+        setCreamRises(value);
+        tankRef.current?.setCreamRises(value);
+      });
+    tank
+      .add(params, 'running')
+      .name('Running')
+      .onChange((value: boolean) => {
+        setRunning(value);
+        tankRef.current?.setRunning(value);
+      });
+    const tankActions = {
+      Stir: () => tankRef.current?.stir(),
+      Reset: () => tankRef.current?.reset(),
+      'Exit full screen': () => void document.exitFullscreen(),
+    };
+    tank.add(tankActions, 'Stir');
+    tank.add(tankActions, 'Reset');
+    tank.add(tankActions, 'Exit full screen');
     for (const provider of PROVIDERS) {
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {

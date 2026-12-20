@@ -100,12 +100,7 @@ footer a {
 }
 
 .tank-wrap:fullscreen .controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  display: none;
 }
 
 .gui-host {
