@@ -228,7 +228,10 @@ export function App() {
           on pre-3x-allowance plan averages; DeepSeek V4.1 Flash pay-as-you-go via compute.cheap at
           1.0x, no subscription subsidy; Gemini Helium omitted, quota weight unmeasured). Density
           rises exponentially with Artificial Analysis Intelligence Index v5.1 score, so smarter
-          models sink — or invert it with the Cream rises switch. Shares are of summed
+          models sink — or invert it with the Cream rises switch. Spigot width is API price
+          alone; volume per $1 is the subscription multiple divided by that price — DeepSeek's
+          nozzle is widest ($0.1641/M) but its multiple is 1.0x, so its $1 is 6.1M tokens,
+          while Hydrogen's narrower nozzle pours for ~47x longer. Shares are of summed
           exclusive-use maxima: models sharing one subscription pool cannot all realise their
           maxima at once.
         </p>
