@@ -83,3 +83,38 @@ footer {
 footer a {
   color: inherit;
 }
+
+.tank-wrap {
+  position: relative;
+}
+
+.tank-wrap:fullscreen {
+  background: var(--bg);
+}
+
+.tank-wrap:fullscreen canvas {
+  width: 100vw;
+  height: 100vh;
+  border: none;
+  border-radius: 0;
+}
+
+.tank-wrap:fullscreen .controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+
+.gui-host {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.gui-host .lil-gui {
+  --width: 320px;
+}

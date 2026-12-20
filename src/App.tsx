@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Switch } from '@mantine/core';
-import { MODELS, PROVIDERS } from './data';
+import GUI from 'lil-gui';
+import { MODELS, PROVIDERS, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 
 const MODEL_LEGEND = [...MODELS]
@@ -10,6 +11,9 @@ const MODEL_LEGEND = [...MODELS]
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const guiRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const tankRef = useRef<FluidTank | null>(null);
   const [creamRises, setCreamRises] = useState(false);
   const [running, setRunning] = useState(
@@ -28,6 +32,56 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const onChange = () => {
+      const fs = document.fullscreenElement !== null;
+      setFullscreen(fs);
+      const tank = tankRef.current;
+      if (!tank) return;
+      tank.showSpigots = fs;
+      if (fs) tank.resize(window.innerWidth, window.innerHeight);
+      else tank.resize(TANK_WIDTH, TANK_HEIGHT);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen || !guiRef.current) return;
+    const gui = new GUI({ title: '$1 spigots', container: guiRef.current });
+    const params = { spent: 0, particles: 0 };
+    gui.add(params, 'spent').name('$ spent').listen().disable();
+    gui.add(params, 'particles').name('particles').listen().disable();
+    for (const provider of PROVIDERS) {
+      const folder = gui.addFolder(provider.name);
+      MODELS.forEach((model, i) => {
+        if (model.provider !== provider.name) return;
+        const label =
+          `$1 ${model.name} · ${model.tokensPerDollar.toFixed(1)}M tok · ` +
+          `r=${Math.round(spigotRadius(model))}px`;
+        const actions = {
+          [label]: () => {
+            tankRef.current?.pourDollar(i);
+            params.spent += 1;
+          },
+        };
+        folder.add(actions, label);
+      });
+    }
+    const timer = window.setInterval(() => {
+      params.particles = tankRef.current?.particleCount ?? 0;
+    }, 500);
+    return () => {
+      window.clearInterval(timer);
+      gui.destroy();
+    };
+  }, [fullscreen]);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void wrapRef.current?.requestFullscreen();
+  };
+
   return (
     <main>
       <div class="card">
@@ -39,8 +93,10 @@ export function App() {
             : 'Density = intelligence, so smarter models sink and DeepSeek floats.'}{' '}
           Drag to stir.
         </div>
-        <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
-        <div class="controls">
+        <div class="tank-wrap" ref={wrapRef}>
+          <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
+          <div class="gui-host" ref={guiRef} />
+          <div class="controls">
           {PROVIDERS.map((p) => (
             <span key={p.name}>
               <span style={{ color: p.color }}>■</span> {p.name}
@@ -71,6 +127,10 @@ export function App() {
           >
             {running ? 'Pause' : 'Play'}
           </Button>
+          <Button variant="default" size="xs" onClick={toggleFullscreen}>
+            {fullscreen ? 'Exit full screen' : 'Full screen'}
+          </Button>
+          </div>
         </div>
         <div class="footnote">
           Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly.

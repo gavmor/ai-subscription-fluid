@@ -48,6 +48,20 @@ interface PvfsModule {
     maxX: number,
     maxY: number,
   ): number;
+  _pvfs_add_particles_vel(
+    sim: number,
+    count: number,
+    materialId: number,
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+    vx: number,
+    vy: number,
+    jitter: number,
+  ): number;
+  _pvfs_move_sim(sim: number, moveX: number, moveY: number): void;
+  _pvfs_set_max_particles(sim: number, maxParticles: number): void;
   _pvfs_update_sim_before_collisions(sim: number, dt: number): void;
   _pvfs_update_sim_after_collisions(sim: number, dt: number): void;
   _pvfs_drag_particles(

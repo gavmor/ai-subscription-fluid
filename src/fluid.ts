@@ -1,8 +1,9 @@
-import { MODELS } from './data';
+import { MODELS, particlesPerDollar, spigotRadius } from './data';
 
 export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
 const TOTAL_PARTICLES = 22_000;
+const MAX_PARTICLES = 70_000;
 const SUM = MODELS.reduce((s, d) => s + d.tokensPerDollar, 0);
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
@@ -30,8 +31,18 @@ export interface FrameStats {
  * exponentially with intelligence (density), or falls when the cream
  * rises. Owns the pvfs sim, the render loop, and pointer stirring.
  */
+interface Pour {
+  modelIndex: number;
+  remaining: number;
+  perFrame: number;
+}
+
 export class FluidTank {
   private sim: number | null = null;
+  private width = TANK_WIDTH;
+  private height = TANK_HEIGHT;
+  private pours: Pour[] = [];
+  showSpigots = false;
   private running: boolean;
   private creamRises = false;
   private substeps = 2;
@@ -41,8 +52,8 @@ export class FluidTank {
   private fpsFrames = 0;
   private fpsSince = 0;
   private simMs = 0;
-  private readonly img: ImageData;
-  private readonly buf32: Uint32Array;
+  private img: ImageData;
+  private buf32: Uint32Array;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -98,8 +109,68 @@ export class FluidTank {
 
   stir(): void {
     if (this.sim !== null) {
-      Module._pvfs_vortex_sim?.(this.sim, TANK_WIDTH / 2, TANK_HEIGHT - 170, 420, 2.2);
+      Module._pvfs_vortex_sim?.(this.sim, this.width / 2, this.height - 170, 420, 2.2);
     }
+  }
+
+  /** Resize the tank (full-screen enter/exit), keeping the fluid. */
+  resize(width: number, height: number): void {
+    const dx = (width - this.width) / 2;
+    const dy = height - this.height;
+    this.width = width;
+    this.height = height;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    const ctx = this.canvas.getContext('2d')!;
+    this.img = ctx.createImageData(width, height);
+    this.buf32 = new Uint32Array(this.img.data.buffer);
+    if (this.sim !== null) {
+      Module._pvfs_set_sim_size!(this.sim, width, height, 0, 0, 0);
+      Module._pvfs_move_sim!(this.sim, dx, dy);
+    }
+  }
+
+  /**
+   * Pour $1 of a model from its spigot. Particle count is the model's
+   * tokens-per-dollar on the tank scale; nozzle radius comes from its
+   * blended API price, and pour duration scales with the subscription
+   * multiple (tokens x price), so subsidised volume takes longer to
+   * deliver through the same-priced nozzle.
+   */
+  pourDollar(modelIndex: number): void {
+    const model = MODELS[modelIndex];
+    const total = particlesPerDollar(model, TOTAL_PARTICLES, SUM);
+    const multiple = model.tokensPerDollar * model.blendedPrice;
+    const durationFrames = Math.max(18, Math.round(multiple * 2.4));
+    this.pours.push({
+      modelIndex,
+      remaining: total,
+      perFrame: Math.max(1, Math.ceil(total / durationFrames)),
+    });
+  }
+
+  get particleCount(): number {
+    return this.sim === null ? 0 : Module._pvfs_get_particle_count!(this.sim);
+  }
+
+  private spigotX(modelIndex: number): number {
+    return ((modelIndex + 0.5) * this.width) / MODELS.length;
+  }
+
+  private emitPours(): void {
+    if (this.sim === null || this.pours.length === 0) return;
+    for (const pour of this.pours) {
+      const model = MODELS[pour.modelIndex];
+      const r = spigotRadius(model);
+      const x = this.spigotX(pour.modelIndex);
+      const n = Math.min(pour.remaining, pour.perFrame);
+      const added = Module._pvfs_add_particles_vel!(
+        this.sim, n, pour.modelIndex, x - r, 24, x + r, 36, 0, 3, 1.5,
+      );
+      pour.remaining -= Math.max(added, 0);
+      if (added === 0) pour.remaining = 0; // particle cap reached
+    }
+    this.pours = this.pours.filter((pour) => pour.remaining > 0);
   }
 
   private mass(intelligence: number): number {
@@ -108,9 +179,10 @@ export class FluidTank {
 
   private init(): void {
     if (this.sim !== null) Module._pvfs_delete_sim?.(this.sim);
-    const sim = Module._pvfs_new_sim!(26_000, 10, 12_000, 512);
+    const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, 10, 12_000, 512);
     this.sim = sim;
-    Module._pvfs_set_sim_size!(sim, TANK_WIDTH, TANK_HEIGHT, 0, 0, 1);
+    Module._pvfs_set_sim_size!(sim, this.width, this.height, 0, 0, 1);
+    Module._pvfs_set_max_particles!(sim, MAX_PARTICLES);
     for (const d of MODELS) {
       Module._pvfs_add_material!(sim, this.mass(d.intelligence), 2.0, 0.25, 0.25);
     }
@@ -122,13 +194,13 @@ export class FluidTank {
     // Pour in density order: heaviest bands at the bottom.
     const order = MODELS.map((_, i) => i)
       .sort((a, b) => this.mass(MODELS[b].intelligence) - this.mass(MODELS[a].intelligence));
-    let yBottom = TANK_HEIGHT - 6;
+    let yBottom = this.height - 6;
     for (const i of order) {
       const d = MODELS[i];
-      const bandH = (440 * d.tokensPerDollar) / SUM;
+      const bandH = ((this.height - 60) * d.tokensPerDollar) / SUM;
       Module._pvfs_add_particles!(
         sim, Math.round((TOTAL_PARTICLES * d.tokensPerDollar) / SUM), i,
-        8, yBottom - bandH, TANK_WIDTH - 8, yBottom,
+        8, yBottom - bandH, this.width - 8, yBottom,
       );
       yBottom -= bandH;
     }
@@ -159,14 +231,15 @@ export class FluidTank {
   private draw(): void {
     const ctx = this.canvas.getContext('2d')!;
     if (this.sim === null) {
-      ctx.clearRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
+      ctx.clearRect(0, 0, this.width, this.height);
       ctx.font = '14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Loading fluid solver…', TANK_WIDTH / 2, TANK_HEIGHT / 2);
+      ctx.fillText('Loading fluid solver…', this.width / 2, this.height / 2);
       return;
     }
     const sim = this.sim;
     if (this.running) {
+      this.emitPours();
       const t0 = performance.now();
       for (let s = 0; s < this.substeps; s++) {
         // Drag must be applied before update_before_collisions, or
@@ -197,27 +270,49 @@ export class FluidTank {
       const px = PIXELS[ids[i]];
       const x = pos[i * 2] | 0;
       const y = pos[i * 2 + 1] | 0;
-      if (x > 1 && x < TANK_WIDTH - 2 && y > 1 && y < TANK_HEIGHT - 2) {
-        const o = y * TANK_WIDTH + x;
-        this.buf32[o - TANK_WIDTH - 1] = px;
-        this.buf32[o - TANK_WIDTH] = px;
-        this.buf32[o - TANK_WIDTH + 1] = px;
+      if (x > 1 && x < this.width - 2 && y > 1 && y < this.height - 2) {
+        const o = y * this.width + x;
+        this.buf32[o - this.width - 1] = px;
+        this.buf32[o - this.width] = px;
+        this.buf32[o - this.width + 1] = px;
         this.buf32[o - 1] = px;
         this.buf32[o] = px;
         this.buf32[o + 1] = px;
-        this.buf32[o + TANK_WIDTH - 1] = px;
-        this.buf32[o + TANK_WIDTH] = px;
-        this.buf32[o + TANK_WIDTH + 1] = px;
+        this.buf32[o + this.width - 1] = px;
+        this.buf32[o + this.width] = px;
+        this.buf32[o + this.width + 1] = px;
       }
     }
     ctx.putImageData(this.img, 0, 0);
+    if (this.showSpigots) this.drawSpigots(ctx);
+  }
+
+  private drawSpigots(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.font = '600 11px sans-serif';
+    ctx.textAlign = 'center';
+    MODELS.forEach((model, i) => {
+      const x = this.spigotX(i);
+      const r = spigotRadius(model);
+      ctx.fillStyle = model.color;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(x - r, 0, r * 2, 14);
+      ctx.beginPath();
+      ctx.arc(x, 22, Math.min(r, 14), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#888';
+      ctx.fillText(model.name, x, 52);
+      ctx.fillText(`$${model.blendedPrice}/M`, x, 65);
+    });
+    ctx.restore();
   }
 
   private toSim(e: PointerEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect();
     return [
-      ((e.clientX - r.left) * TANK_WIDTH) / r.width,
-      ((e.clientY - r.top) * TANK_HEIGHT) / r.height,
+      ((e.clientX - r.left) * this.width) / r.width,
+      ((e.clientY - r.top) * this.height) / r.height,
     ];
   }
 
