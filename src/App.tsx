@@ -20,6 +20,10 @@ export function App() {
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const [stats, setStats] = useState<FrameStats | null>(null);
+  // Extra dollars poured via spigots, beyond the initial $1 per model.
+  const [spent, setSpent] = useState(0);
+  const dollars = MODELS.length + spent;
+  const headline = `You're looking at $${dollars} of inference`;
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -49,7 +53,7 @@ export function App() {
   useEffect(() => {
     if (!fullscreen || !guiRef.current) return;
     const gui = new GUI({ title: '$1 spigots', container: guiRef.current });
-    const params = { spent: 0, particles: 0, creamRises, running };
+    const params = { spent, particles: 0, creamRises, running };
     gui.add(params, 'spent').name('$ spent').listen().disable();
     gui.add(params, 'particles').name('particles').listen().disable();
     // Main controls live in the menu during full screen; the page
@@ -61,6 +65,8 @@ export function App() {
       .onChange((value: boolean) => {
         setCreamRises(value);
         tankRef.current?.setCreamRises(value);
+        params.spent = 0;
+        setSpent(0);
       });
     tank
       .add(params, 'running')
@@ -71,7 +77,11 @@ export function App() {
       });
     const tankActions = {
       Stir: () => tankRef.current?.stir(),
-      Reset: () => tankRef.current?.reset(),
+      Reset: () => {
+        tankRef.current?.reset();
+        params.spent = 0;
+        setSpent(0);
+      },
       'Exit full screen': () => void document.exitFullscreen(),
     };
     tank.add(tankActions, 'Stir');
@@ -86,6 +96,7 @@ export function App() {
           [label]: () => {
             tankRef.current?.pourDollar(i);
             params.spent += 1;
+            setSpent((value) => value + 1);
           },
         };
         const controller = folder.add(actions, label);
@@ -112,6 +123,10 @@ export function App() {
     };
   }, [fullscreen]);
 
+  useEffect(() => {
+    document.title = headline;
+  }, [headline]);
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void wrapRef.current?.requestFullscreen();
@@ -120,7 +135,7 @@ export function App() {
   return (
     <main>
       <div class="card">
-        <div class="title">Volumes as fluid</div>
+        <div class="title">{headline}</div>
         <div class="subtitle">
           Particle count = tokens per $1.{' '}
           {creamRises
@@ -130,6 +145,7 @@ export function App() {
         </div>
         <div class="tank-wrap" ref={wrapRef}>
           <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
+          {fullscreen && <div class="fs-title">{headline}</div>}
           <div class="gui-host" ref={guiRef} />
           <div class="controls">
           {PROVIDERS.map((p) => (
@@ -144,12 +160,20 @@ export function App() {
             onChange={(e: { currentTarget: HTMLInputElement }) => {
               setCreamRises(e.currentTarget.checked);
               tankRef.current?.setCreamRises(e.currentTarget.checked);
+              setSpent(0);
             }}
           />
           <Button variant="default" size="xs" onClick={() => tankRef.current?.stir()}>
             Stir
           </Button>
-          <Button variant="default" size="xs" onClick={() => tankRef.current?.reset()}>
+          <Button
+            variant="default"
+            size="xs"
+            onClick={() => {
+              tankRef.current?.reset();
+              setSpent(0);
+            }}
+          >
             Reset
           </Button>
           <Button
