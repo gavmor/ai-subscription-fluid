@@ -1,6 +1,10 @@
 export interface ModelFluid {
   provider: string;
   name: string;
+  /** Subscription tier or billing mode from treemap_deepseek.csv. */
+  plan: string;
+  /** True for pay-as-you-go API models (steady stream, no quota cooldown). */
+  payAsYouGo?: boolean;
   /** Hypothetical exclusive-use million tokens per fee dollar. */
   tokensPerDollar: number;
   /** Artificial Analysis Intelligence Index v5.1. */
@@ -11,16 +15,16 @@ export interface ModelFluid {
 }
 
 export const MODELS: ModelFluid[] = [
-  { provider: 'Google', name: 'Hydrogen', tokensPerDollar: 15.8175, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Neon', tokensPerDollar: 7.9087, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Carbon', tokensPerDollar: 1.9772, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
-  { provider: 'OpenAI', name: 'Terra', tokensPerDollar: 14.8417, intelligence: 47, blendedPrice: 2, color: '#2e7d6b' },
-  { provider: 'OpenAI', name: 'Sol', tokensPerDollar: 7.4208, intelligence: 54, blendedPrice: 4, color: '#2e7d6b' },
-  { provider: 'OpenAI', name: 'Astra', tokensPerDollar: 1.8552, intelligence: 61, blendedPrice: 16, color: '#2e7d6b' },
-  { provider: 'Anthropic', name: 'Sonnet', tokensPerDollar: 11.1042, intelligence: 52, blendedPrice: 4, color: '#c25e3a' },
-  { provider: 'Anthropic', name: 'Opus', tokensPerDollar: 5.5521, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
-  { provider: 'Anthropic', name: 'Fable', tokensPerDollar: 1.3366, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
-  { provider: 'compute.cheap', name: 'DeepSeek', tokensPerDollar: 6.0938, intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3' },
+  { provider: 'Google', name: 'Hydrogen', plan: 'Ultra 20x', tokensPerDollar: 15.8175, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Neon', plan: 'Ultra 20x', tokensPerDollar: 7.9087, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Carbon', plan: 'Ultra 20x', tokensPerDollar: 1.9772, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
+  { provider: 'OpenAI', name: 'Terra', plan: 'ChatGPT Plus', tokensPerDollar: 14.8417, intelligence: 47, blendedPrice: 2, color: '#2e7d6b' },
+  { provider: 'OpenAI', name: 'Sol', plan: 'ChatGPT Plus', tokensPerDollar: 7.4208, intelligence: 54, blendedPrice: 4, color: '#2e7d6b' },
+  { provider: 'OpenAI', name: 'Astra', plan: 'ChatGPT Plus', tokensPerDollar: 1.8552, intelligence: 61, blendedPrice: 16, color: '#2e7d6b' },
+  { provider: 'Anthropic', name: 'Sonnet', plan: 'Claude Pro', tokensPerDollar: 11.1042, intelligence: 52, blendedPrice: 4, color: '#c25e3a' },
+  { provider: 'Anthropic', name: 'Opus', plan: 'Claude Pro', tokensPerDollar: 5.5521, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
+  { provider: 'Anthropic', name: 'Fable', plan: 'Ultra, 50% cap', tokensPerDollar: 1.3366, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
+  { provider: 'compute.cheap', name: 'DeepSeek', plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938, intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3' },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [

@@ -1,4 +1,4 @@
-import { MODELS } from './data';
+import { MODELS, type ModelFluid } from './data';
 
 export const FLOW_WIDTH = 760;
 export const FLOW_HEIGHT = 500;
@@ -12,6 +12,14 @@ export const FLOW_MAT_SLUDGE = 2;
 export const FLOW_MAT_SPENT = 3;
 export const FLOW_MAT_GAS = 4;
 
+/** Simulated seconds per equal-dollar quota window at 1x speed. */
+export const QUOTA_CYCLE_SECONDS = 10;
+/** Particle volume per 1M exclusive-use tokens per fee dollar per cycle. */
+export const PARTICLES_PER_MILLION_TOKENS = 50;
+/** Peak burst emission rate (particles/sec at 1x speed) while subscription quota remains. */
+export const BURST_PARTICLES_PER_SECOND = 100;
+export const CASTLE_NOZZLE_TOP = 72;
+
 const FLOW_MAT_EVAPORATE = -2;
 const BASE_CORROSION_RATE = 0.05;
 const CORROSION_STOICH = 1.05;
@@ -20,8 +28,60 @@ const CORROSION_FIZZ_IMPULSE = 0.025;
 const CASTLE_RECT_INSET = 1.1;
 const CASTLE_TARGET_SPACING_PX = 3.2;
 const CASTLE_BOTTOM_MARGIN = 45;
-const CASTLE_NOZZLE_TOP = 42;
 const CASTLE_BASE_BOTTOM = 180 + 43 * 5; // 395
+
+export interface QuotaSpec {
+  /** True for pay-as-you-go APIs (steady flow, no quota cap or cooldown). */
+  payAsYouGo: boolean;
+  /** Total particles allotted per equal-dollar quota cycle. */
+  cycleParticles: number;
+  /** Instantaneous emission rate (particles/sec at 1x speed) while pouring. */
+  emitRate: number;
+  /** Seconds spent pouring per cycle at 1x speed. */
+  burstDuration: number;
+  /** Seconds spent in cooldown per cycle at 1x speed (0 for PAYG). */
+  cooldownDuration: number;
+}
+
+export interface QuotaStatus {
+  state: 'payg' | 'pouring' | 'cooldown';
+  /** 1..0 remaining quota while pouring; 0..1 recharge progress during cooldown; 1 for PAYG. */
+  barFraction: number;
+  /** Real seconds remaining until cooldown ends at the current speed (0 when not cooling down). */
+  cooldownRemaining: number;
+  /** 1-indexed quota cycle counter. */
+  cycle: number;
+  /** Cumulative fluid particles emitted so far. */
+  emittedTotal: number;
+}
+
+/**
+ * Derives a model's quota cycle parameters from treemap_deepseek.csv volume:
+ * - Subscriptions burst at BURST_PARTICLES_PER_SECOND until their per-dollar
+ *   quota runs out, then cool down for the rest of the QUOTA_CYCLE_SECONDS window.
+ * - Pay-as-you-go APIs (DeepSeek) stream their per-dollar volume steadily with no cooldown.
+ */
+export function modelQuota(model: ModelFluid): QuotaSpec {
+  const cycleParticles = Math.max(1, Math.round(model.tokensPerDollar * PARTICLES_PER_MILLION_TOKENS));
+  if (model.payAsYouGo) {
+    return {
+      payAsYouGo: true,
+      cycleParticles,
+      emitRate: cycleParticles / QUOTA_CYCLE_SECONDS,
+      burstDuration: QUOTA_CYCLE_SECONDS,
+      cooldownDuration: 0,
+    };
+  }
+  const emitRate = Math.max(BURST_PARTICLES_PER_SECOND, cycleParticles / QUOTA_CYCLE_SECONDS);
+  const burstDuration = Math.min(QUOTA_CYCLE_SECONDS, cycleParticles / emitRate);
+  return {
+    payAsYouGo: false,
+    cycleParticles,
+    emitRate,
+    burstDuration,
+    cooldownDuration: Math.max(0, QUOTA_CYCLE_SECONDS - burstDuration),
+  };
+}
 
 /**
  * Corrosion power rises exponentially with Artificial Analysis Intelligence
@@ -93,17 +153,27 @@ export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, nu
   return rects;
 })();
 
-/** A bounded 1:1-pixel once-through simulation for one model corroding a bottom-anchored castle. */
+/** A bounded 1:1-pixel simulation for one model corroding a bottom-anchored castle under usage quotas. */
 export class FlowSimulation {
   private sim: number | null;
   private carry = 0;
   private simW: number;
   private simH: number;
+  private cycleElapsed = 0;
+  private cycleRemaining: number;
+  private cycle = 1;
+  private emittedTotal = 0;
+  private lastRate = 1;
+  readonly quota: QuotaSpec;
   readonly initialCastleParticles: number;
 
   constructor(private readonly model: number, width = FLOW_WIDTH, height = FLOW_HEIGHT) {
     this.simW = Math.max(180, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
+    const modelInfo = MODELS[this.model] ?? MODELS[0];
+    this.quota = modelQuota(modelInfo);
+    this.cycleRemaining = this.quota.cycleParticles;
+
     const offsetX = (this.simW - FLOW_WIDTH) / 2;
     const offsetY = (this.simH - CASTLE_BOTTOM_MARGIN) - CASTLE_BASE_BOTTOM;
 
@@ -152,8 +222,7 @@ export class FlowSimulation {
     this.initialCastleParticles = castleParticles;
     Module._pvfs_build_springs?.(sim, FLOW_MAT_CASTLE, springRadius);
 
-    const intelligence = MODELS[this.model]?.intelligence ?? 50;
-    const rate = BASE_CORROSION_RATE * modelCorrosionPower(intelligence);
+    const rate = BASE_CORROSION_RATE * modelCorrosionPower(modelInfo.intelligence);
     Module._pvfs_set_reaction?.(
       sim,
       FLOW_MAT_FLUID,
@@ -169,6 +238,40 @@ export class FlowSimulation {
   get handle(): number | null { return this.sim; }
   get width(): number { return this.simW; }
   get height(): number { return this.simH; }
+
+  /** Current quota/cooldown status for HUD display and nozzle state. */
+  getQuotaStatus(): QuotaStatus {
+    if (this.quota.payAsYouGo) {
+      return {
+        state: 'payg',
+        barFraction: 1,
+        cooldownRemaining: 0,
+        cycle: this.cycle,
+        emittedTotal: this.emittedTotal,
+      };
+    }
+    if (this.cycleRemaining > 0) {
+      return {
+        state: 'pouring',
+        barFraction: Math.max(0, Math.min(1, this.cycleRemaining / this.quota.cycleParticles)),
+        cooldownRemaining: 0,
+        cycle: this.cycle,
+        emittedTotal: this.emittedTotal,
+      };
+    }
+    const simRemaining = Math.max(0, QUOTA_CYCLE_SECONDS - this.cycleElapsed);
+    const cdElapsed = Math.max(0, this.cycleElapsed - this.quota.burstDuration);
+    const barFraction = this.quota.cooldownDuration > 1e-6
+      ? Math.max(0, Math.min(1, cdElapsed / this.quota.cooldownDuration))
+      : 1;
+    return {
+      state: 'cooldown',
+      barFraction,
+      cooldownRemaining: simRemaining / Math.max(0.1, this.lastRate),
+      cycle: this.cycle,
+      emittedTotal: this.emittedTotal,
+    };
+  }
 
   /**
    * Resizes the 1:1 simulation domain without stretching: keeps the castle
@@ -210,14 +313,51 @@ export class FlowSimulation {
   step(dt: number, rate: number, velocity: number): void {
     const sim = this.sim;
     if (sim === null) return;
-    this.carry += 95 * rate * dt;
-    const n = Math.floor(this.carry);
-    this.carry -= n;
+    const safeDt = Math.max(0, dt);
+    const safeRate = Math.max(0, rate);
+    if (safeRate > 0) this.lastRate = safeRate;
+    const simDt = safeDt * safeRate;
+
+    let emit = 0;
+    if (this.quota.payAsYouGo) {
+      this.cycleElapsed += simDt;
+      while (this.cycleElapsed >= QUOTA_CYCLE_SECONDS - 1e-9) {
+        this.cycleElapsed = Math.max(0, this.cycleElapsed - QUOTA_CYCLE_SECONDS);
+        this.cycle += 1;
+      }
+      this.carry += this.quota.emitRate * simDt;
+      emit = Math.floor(this.carry);
+      this.carry -= emit;
+    } else {
+      let remDt = simDt;
+      while (remDt > 1e-9) {
+        const toReset = QUOTA_CYCLE_SECONDS - this.cycleElapsed;
+        const slice = Math.min(remDt, toReset);
+        if (this.cycleRemaining > 0) {
+          this.carry += this.quota.emitRate * slice;
+          const n = Math.min(this.cycleRemaining, Math.floor(this.carry));
+          this.carry -= n;
+          this.cycleRemaining -= n;
+          emit += n;
+          if (this.cycleRemaining === 0) this.carry = 0;
+        }
+        this.cycleElapsed += slice;
+        remDt -= slice;
+        if (this.cycleElapsed >= QUOTA_CYCLE_SECONDS - 1e-9) {
+          this.cycleElapsed = 0;
+          this.cycleRemaining = this.quota.cycleParticles;
+          this.carry = 0;
+          this.cycle += 1;
+        }
+      }
+    }
+
     const midX = this.simW / 2;
-    if (n) {
+    if (emit > 0) {
+      this.emittedTotal += emit;
       Module._pvfs_add_particles_vel!(
         sim,
-        n,
+        emit,
         FLOW_MAT_FLUID,
         midX - 35,
         CASTLE_NOZZLE_TOP,
@@ -228,8 +368,8 @@ export class FlowSimulation {
         0.3,
       );
     }
-    Module._pvfs_update_sim_before_collisions!(sim, dt * 60);
-    Module._pvfs_update_sim_after_collisions!(sim, dt * 60);
+    Module._pvfs_update_sim_before_collisions!(sim, safeDt * 60);
+    Module._pvfs_update_sim_after_collisions!(sim, safeDt * 60);
     for (let x = 0; x <= this.simW; x += 150) Module._pvfs_delete_particles!(sim, x, this.simH + 35, 100);
   }
 
