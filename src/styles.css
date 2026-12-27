@@ -34,8 +34,17 @@ body {
   position: relative;
 }
 
+.flow-stage {
+  position: relative;
+}
+
 .flow-wrap:fullscreen {
   background: var(--bg);
+}
+
+.flow-wrap:fullscreen .flow-stage {
+  width: 100vw;
+  height: 100vh;
 }
 
 .flow-wrap:fullscreen canvas {
@@ -47,6 +56,78 @@ body {
 
 .flow-wrap:fullscreen .flow-controls {
   display: none;
+}
+
+/* Lane headers, dividers, and quota bars are DOM, not canvas paint:
+   redrawing vector text/shapes over putImageData every frame flickers on Chrome. */
+.flow-lanes-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  pointer-events: none;
+  z-index: 4;
+}
+
+.flow-lane-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 6px 0;
+  min-width: 0;
+  text-align: center;
+  gap: 2px;
+}
+
+.flow-lane-hud + .flow-lane-hud {
+  border-left: 1px solid rgba(136, 136, 136, 0.28);
+}
+
+.flow-lane-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
+}
+
+.flow-lane-meta {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
+}
+
+.flow-quota-track {
+  width: min(156px, 76%);
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.22);
+  overflow: hidden;
+}
+
+.flow-quota-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.flow-lane-status {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
 }
 
 .flow-controls label {
@@ -228,6 +309,24 @@ footer a {
   .spigot-name {
     font-size: 8.5px;
     letter-spacing: -0.02em;
+  }
+
+  .flow-lane-hud {
+    padding: 4px 3px 0;
+    gap: 1px;
+  }
+
+  .flow-lane-title {
+    font-size: 9.5px;
+  }
+
+  .flow-lane-meta,
+  .flow-lane-status {
+    font-size: 8.5px;
+  }
+
+  .flow-quota-track {
+    height: 4px;
   }
 
   .fs-title {
