@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Badge,
   Button,
+  CloseButton,
   Divider,
   Group,
   NativeSelect,
@@ -22,13 +23,14 @@ import {
   COMPOSITION_PRESETS,
   FLOW_BRUSH_RADIUS,
   FLOW_HEIGHT,
-  FLOW_LANES,
   FLOW_MAT_FLUID,
   FLOW_MAT_GAS,
   FLOW_MAT_SLUDGE,
   FLOW_MAT_SPENT,
   FLOW_WIDTH,
   FlowSimulation,
+  MAX_FLOW_LANES,
+  MIN_FLOW_LANES,
   OBSTACLE_BY_ID,
   OBSTACLE_MATERIALS,
   OBSTACLE_PRESETS,
@@ -79,10 +81,11 @@ const BRUSH_HINTS: Record<FlowBrushMode, string> = {
   compact: 'Swipe to vacuum spent fluid & sludge clogging a pit without touching fresh fluid or rock.',
 };
 
-const LANE_PRESETS: readonly { label: string; models: readonly [number, number, number] }[] = [
+const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
+  { label: 'Solo (Hydrogen)', models: [0] },
+  { label: 'Duel (DeepSeek · Fable)', models: [9, 8] },
   { label: 'Default (DeepSeek · Hydrogen · Fable)', models: [9, 0, 8] },
   { label: 'Frontier sprint (Neon · Astra · Fable)', models: [1, 5, 8] },
-  { label: 'Workhorse race (Terra · Sonnet · Hydrogen)', models: [3, 6, 0] },
   { label: 'Anthropic ladder (Sonnet · Opus · Fable)', models: [6, 7, 8] },
 ];
 
@@ -229,11 +232,11 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
-  const simsRef = useRef<(FlowSimulation | null)[]>([null, null, null]);
-  const hudMetaRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
-  const hudFillRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
-  const hudStatusRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
-  const ringRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const simsRef = useRef<(FlowSimulation | null)[]>([]);
+  const hudMetaRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const hudFillRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const hudStatusRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const ringRefs = useRef<(HTMLDivElement | null)[]>([]);
   const statsRef = useRef<HTMLSpanElement>(null);
   const surfaceRef = useRef<{
     width: number;
@@ -265,12 +268,15 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const inViewportRef = useRef(true);
-  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive });
-  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive };
+  const laneCount = Math.max(MIN_FLOW_LANES, Math.min(MAX_FLOW_LANES, models.length));
+  const modelsKey = models.join(',');
+  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount });
+  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount };
 
   const syncReticleDom = (ptr: BrushPointer) => {
     const v = values.current;
-    for (let lane = 0; lane < FLOW_LANES; lane++) {
+    const count = v.laneCount;
+    for (let lane = 0; lane < count; lane++) {
       const el = ringRefs.current[lane];
       if (!el) continue;
       if (!ptr.active || (!v.mirrorBrush && ptr.lane !== lane)) {
@@ -303,9 +309,25 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
 
   const setLaneModel = (lane: number, value: number) => {
     void setModels((prev) => {
-      const next: [number, number, number] = [...prev];
-      next[lane] = value;
+      const next = [...prev];
+      if (lane >= 0 && lane < next.length) next[lane] = value;
       return next;
+    });
+  };
+
+  const addLane = () => {
+    void setModels((prev) => {
+      if (prev.length >= MAX_FLOW_LANES) return prev;
+      const used = new Set(prev);
+      const nextModel = MODELS.findIndex((_, i) => !used.has(i));
+      return [...prev, nextModel >= 0 ? nextModel : prev.length % MODELS.length];
+    });
+  };
+
+  const removeLane = (lane: number) => {
+    void setModels((prev) => {
+      if (prev.length <= MIN_FLOW_LANES) return prev;
+      return prev.filter((_, i) => i !== lane);
     });
   };
 
@@ -315,11 +337,12 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     if (!el || !surface) return;
     const rect = el.getBoundingClientRect();
     if (!(rect.width > 0) || !(rect.height > 0)) return;
+    const count = Math.max(1, values.current.laneCount);
     const bufX = ((e.clientX - rect.left) / rect.width) * surface.width;
     const bufY = ((e.clientY - rect.top) / rect.height) * surface.height;
-    const lane = Math.max(0, Math.min(FLOW_LANES - 1, Math.floor((bufX / surface.width) * FLOW_LANES)));
-    const xStart = Math.floor((lane * surface.width) / FLOW_LANES);
-    const xEnd = Math.floor(((lane + 1) * surface.width) / FLOW_LANES);
+    const lane = Math.max(0, Math.min(count - 1, Math.floor((bufX / surface.width) * count)));
+    const xStart = Math.floor((lane * surface.width) / count);
+    const xEnd = Math.floor(((lane + 1) * surface.width) / count);
     const laneW = Math.max(1, xEnd - xStart);
     const sim = simsRef.current[lane];
     const simW = sim?.width ?? laneW;
@@ -369,7 +392,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const resizeCanvas = (width: number, height: number) => {
     const el = canvas.current;
     if (!el) return;
-    const w = Math.max(FLOW_LANES, Math.round(width));
+    const count = Math.max(1, values.current.laneCount);
+    const w = Math.max(count, Math.round(width));
     const h = Math.max(1, Math.round(height));
     if (el.width !== w || el.height !== h || !surfaceRef.current) {
       el.width = w;
@@ -380,7 +404,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
         surfaceRef.current = { width: w, height: h, img, buf: new Uint32Array(img.data.buffer) };
       }
     }
-    const laneW = Math.floor(w / FLOW_LANES);
+    const laneW = Math.floor(w / count);
     for (const sim of simsRef.current) sim?.resize(laneW, h);
   };
 
@@ -407,10 +431,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   useEffect(() => {
     if (!fullscreen || !guiHost.current) return;
     const gui = new GUI({ title: 'Flow controls', container: guiHost.current });
-    const params = {
-      model0: models[0],
-      model1: models[1],
-      model2: models[2],
+    const params: Record<string, unknown> = {
       obstacle,
       composition,
       brush,
@@ -418,6 +439,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       rate,
       velocity,
       running,
+      '+ Add lane': () => addLane(),
+      '− Remove last lane': () => removeLane(models.length - 1),
       'Reset obstacles': () => setResetTick((t) => t + 1),
       'Exit full screen': () => void document.exitFullscreen(),
     };
@@ -425,13 +448,20 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     const obstacleOptions = Object.fromEntries(OBSTACLE_PRESETS.map((item) => [item.label, item.id]));
     const compositionOptions = Object.fromEntries(COMPOSITION_PRESETS.map((item) => [item.label, item.id]));
     const brushOptions = Object.fromEntries(BRUSH_OPTIONS.map((item) => [item.label, item.value]));
-    gui.add(params, 'model0', modelOptions).name('Model 1').onChange((value: number) => setLaneModel(0, value));
-    gui.add(params, 'model1', modelOptions).name('Model 2').onChange((value: number) => setLaneModel(1, value));
-    gui.add(params, 'model2', modelOptions).name('Model 3').onChange((value: number) => setLaneModel(2, value));
+    for (let i = 0; i < models.length; i++) {
+      const key = `model${i}`;
+      params[key] = models[i];
+      gui.add(params, key, modelOptions).name(models.length === 1 ? 'Model' : `Lane ${i + 1}`)
+        .onChange((value: number) => setLaneModel(i, value));
+    }
+    if (models.length < MAX_FLOW_LANES) gui.add(params, '+ Add lane');
+    if (models.length > MIN_FLOW_LANES) gui.add(params, '− Remove last lane');
     gui.add(params, 'obstacle', obstacleOptions).name('Obstacle').onChange((value: ObstacleId) => void setObstacle(value));
     gui.add(params, 'composition', compositionOptions).name('Composition').onChange((value: CompositionId) => void setComposition(value));
     gui.add(params, 'brush', brushOptions).name('Brush tool').onChange((value: FlowBrushMode) => void setBrush(value));
-    gui.add(params, 'mirrorBrush').name('Mirror 3 lanes').onChange((value: boolean) => setMirrorBrush(value));
+    if (models.length > 1) {
+      gui.add(params, 'mirrorBrush').name(`Mirror ${models.length} lanes`).onChange((value: boolean) => setMirrorBrush(value));
+    }
     gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => void setRate(value));
     gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
@@ -439,9 +469,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     gui.add(params, 'Exit full screen');
     if (window.innerWidth < 760 || window.innerHeight < 520) gui.close();
     return () => gui.destroy();
-  }, [fullscreen]);
-
-  const [m0, m1, m2] = models;
+  }, [fullscreen, modelsKey]);
 
   useLayoutEffect(() => {
     const el = canvas.current!;
@@ -451,7 +479,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     const initH = isFs ? window.innerHeight : FLOW_HEIGHT;
     resizeCanvas(initW, initH);
 
-    const laneModels: readonly number[] = [m0, m1, m2];
+    const laneModels: readonly number[] = models.slice(0, MAX_FLOW_LANES);
+    const numLanes = laneModels.length;
     const palettes = laneModels.map(makePalette);
     const lanePowers = laneModels.map((idx) => modelCorrosionPower(MODELS[idx].intelligence).toFixed(2));
     const isLoadBearing = Boolean(OBSTACLE_BY_ID[obstacle]?.loadBearing);
@@ -485,7 +514,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     };
 
     const initialHuds = initialLaneHuds(laneModels);
-    for (let lane = 0; lane < FLOW_LANES; lane++) {
+    for (let lane = 0; lane < numLanes; lane++) {
       paintLaneHudDom(lane, initialHuds[lane].integrity, 0, initialHuds[lane].quota);
     }
 
@@ -497,7 +526,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     let simulations: FlowSimulation[] = [];
 
     const draw = (now: number) => {
-      if (simulations.length !== FLOW_LANES || stopped) return;
+      if (simulations.length !== numLanes || stopped) return;
       const surface = surfaceRef.current;
       if (!surface) return;
       const v = values.current;
@@ -520,10 +549,10 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       const ptr = pointerRef.current;
       const tSim0 = performance.now();
 
-      for (let lane = 0; lane < FLOW_LANES; lane++) {
+      for (let lane = 0; lane < numLanes; lane++) {
         const simulation = simulations[lane];
         if (v.running && activeInView) {
-          if (ptr.active && (v.mirrorBrush || ptr.lane === lane)) {
+          if (ptr.active && (numLanes === 1 || v.mirrorBrush || ptr.lane === lane)) {
             simulation.applyBrush(v.brush, ptr.simX, ptr.simY, ptr.vx, ptr.vy);
           }
           simulation.step(dt, v.rate, v.velocity);
@@ -544,9 +573,13 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
         const mats = new Uint8Array(Module.HEAPU8!.buffer, Module._pvfs_get_particle_material_ids!(sim), count);
         const charges = new Float32Array(Module.HEAPF32!.buffer, Module._pvfs_get_particle_charges!(sim), count);
         const flash = new Uint8Array(Module.HEAPU8!.buffer, Module._pvfs_get_particle_reaction_flash!(sim), count);
+        const kr = Module._pvfs_get_kernel_radius?.(sim) || 5.0;
+        // Scale solid pixel footprint slightly on ultra-wide 1-lane fullscreen resets where kr > 10px.
+        const solidLo = kr > 10 ? 3 : 2;
+        const solidHi = kr > 10 ? 2 : 1;
 
-        const xStart = Math.floor((lane * bufW) / FLOW_LANES);
-        const xEnd = Math.floor(((lane + 1) * bufW) / FLOW_LANES);
+        const xStart = Math.floor((lane * bufW) / numLanes);
+        const xEnd = Math.floor(((lane + 1) * bufW) / numLanes);
         const laneW = xEnd - xStart;
         // 1:1 screen pixels centered in the lane (no stretching).
         const offsetX = xStart + Math.floor((laneW - simulation.width) / 2);
@@ -579,7 +612,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
             g = mixChannel(g, 248, f * 0.72);
             b = mixChannel(b, 186, f * 0.72);
           }
-          paintBlock(buf, bufW, bufH, xStart, xEnd, offsetX + (pos[2 * i] | 0), pos[2 * i + 1] | 0, 2, 1, packAbgr(r, g, b, 255));
+          paintBlock(buf, bufW, bufH, xStart, xEnd, offsetX + (pos[2 * i] | 0), pos[2 * i + 1] | 0, solidLo, solidHi, packAbgr(r, g, b, 255));
         }
 
         // Pass 2: active fluid, neutralized spent fluid, and heavy sludge (3x3 drops)
@@ -651,7 +684,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       const cur = surfaceRef.current;
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
-      const laneW = Math.floor(w / FLOW_LANES);
+      const laneW = Math.floor(w / numLanes);
       simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
@@ -662,9 +695,9 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       for (const s of simulations) s.destroy();
-      simsRef.current = [null, null, null];
+      simsRef.current = [];
     };
-  }, [m0, m1, m2, obstacle, composition, resetTick]);
+  }, [modelsKey, obstacle, composition, resetTick]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -674,6 +707,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const activeObstacle = OBSTACLE_BY_ID[obstacle];
   const activeComposition = COMPOSITION_BY_ID[composition];
   const materialShares = obstacleMaterialShares(obstacle, composition);
+  const initialHudsForRender = initialLaneHuds(models);
 
   return (
     <Paper withBorder radius="md" p="sm" className="experiment-card">
@@ -687,16 +721,20 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
             onPointerMove={onPointerMove}
             onPointerUp={endPointer}
             onPointerCancel={endPointer}
-            aria-label={`Three model streams pouring under usage quotas and corroding ${activeObstacle.label.toLowerCase()} obstacles. Drag to apply the ${brush} brush.`}
+            aria-label={`${laneCount} model ${laneCount === 1 ? 'stream' : 'streams'} pouring under usage quotas and corroding ${activeObstacle.label.toLowerCase()} ${laneCount === 1 ? 'obstacle' : 'obstacles'}. Drag to apply the ${brush} brush.`}
           />
-          <div class="flow-lanes-overlay" aria-hidden="true">
-            {[0, 1, 2].map((lane) => {
-              const mod = MODELS[models[lane]];
+          <div
+            class="flow-lanes-overlay"
+            style={{ '--flow-lanes': String(laneCount) } as Record<string, string>}
+            aria-hidden="true"
+          >
+            {models.map((modelIdx, lane) => {
+              const mod = MODELS[modelIdx] ?? MODELS[0];
               const pwr = modelCorrosionPower(mod.intelligence);
-              const init = initialLaneHuds(models)[lane];
+              const init = initialHudsForRender[lane];
               const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · 100%';
               return (
-                <div class="flow-lane-hud" key={lane}>
+                <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
                   <div
                     class="flow-lane-meta"
@@ -743,37 +781,57 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
               </Group>
               <Group gap={6} wrap="wrap">
                 {LANE_PRESETS.map((preset) => {
-                  const active = preset.models[0] === models[0]
-                    && preset.models[1] === models[1]
-                    && preset.models[2] === models[2];
+                  const active = preset.models.length === models.length
+                    && preset.models.every((m, i) => m === models[i]);
                   return (
                     <Button
                       key={preset.label}
                       size="compact-xs"
                       variant={active ? 'light' : 'subtle'}
-                      onClick={() => void setModels([...preset.models] as [number, number, number])}
+                      onClick={() => void setModels([...preset.models])}
                     >
                       {preset.label}
                     </Button>
                   );
                 })}
+                <Button
+                  size="compact-xs"
+                  variant="default"
+                  disabled={laneCount >= MAX_FLOW_LANES}
+                  onClick={addLane}
+                >
+                  + Add lane
+                </Button>
               </Group>
             </Group>
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-              {[0, 1, 2].map((lane) => {
-                const mod = MODELS[models[lane]];
+            <SimpleGrid cols={{ base: 1, sm: Math.min(laneCount, 3) }} spacing="xs">
+              {models.map((modelIdx, lane) => {
+                const mod = MODELS[modelIdx] ?? MODELS[0];
                 return (
                   <NativeSelect
                     key={lane}
                     size="xs"
                     label={
-                      <Group gap={6} wrap="nowrap">
-                        <span class="swatch-dot" style={{ background: mod.color }} />
-                        <span>Lane {lane + 1}</span>
+                      <Group justify="space-between" gap={6} wrap="nowrap" w="100%">
+                        <Group gap={6} wrap="nowrap">
+                          <span class="swatch-dot" style={{ background: mod.color }} />
+                          <span>{laneCount === 1 ? 'Solo lane' : `Lane ${lane + 1}`}</span>
+                        </Group>
+                        {laneCount > MIN_FLOW_LANES && (
+                          <CloseButton
+                            size="xs"
+                            aria-label={`Remove lane ${lane + 1}`}
+                            onClick={(e: MouseEvent) => {
+                              e.preventDefault();
+                              removeLane(lane);
+                            }}
+                          />
+                        )}
                       </Group>
                     }
-                    value={String(models[lane])}
+                    styles={{ label: { width: '100%' } }}
+                    value={String(modelIdx)}
                     data={MODEL_SELECT_DATA}
                     onChange={(e: { currentTarget: HTMLSelectElement }) =>
                       setLaneModel(lane, Number(e.currentTarget.value))
@@ -823,12 +881,14 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
                   onChange={(v: string) => void setBrush(v as FlowBrushMode)}
                 />
               </Group>
-              <Switch
-                size="xs"
-                label="Mirror brush across 3 lanes"
-                checked={mirrorBrush}
-                onChange={(e: { currentTarget: HTMLInputElement }) => setMirrorBrush(e.currentTarget.checked)}
-              />
+              {laneCount > 1 && (
+                <Switch
+                  size="xs"
+                  label={`Mirror brush across ${laneCount} lanes`}
+                  checked={mirrorBrush}
+                  onChange={(e: { currentTarget: HTMLInputElement }) => setMirrorBrush(e.currentTarget.checked)}
+                />
+              )}
             </Group>
             <Text size="xs" c="dimmed" mt={-6}>
               {BRUSH_HINTS[brush]}

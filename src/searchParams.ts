@@ -4,7 +4,8 @@ import {
   COMPOSITION_IDS,
   DEFAULT_FLOW_MODELS,
   FLOW_BRUSH_MODES,
-  FLOW_LANES,
+  MAX_FLOW_LANES,
+  MIN_FLOW_LANES,
   OBSTACLE_IDS,
 } from './flowSimulation';
 
@@ -30,19 +31,20 @@ function parseModelToken(token: string): number | null {
   return null;
 }
 
-export const flowModelsParser = createParser<[number, number, number]>({
+export const flowModelsParser = createParser<number[]>({
   parse(queryValue) {
+    if (!queryValue.trim()) return null;
     const parts = queryValue.split(',');
-    if (parts.length !== FLOW_LANES) return null;
+    if (parts.length < MIN_FLOW_LANES || parts.length > MAX_FLOW_LANES) return null;
     const indices = parts.map(parseModelToken);
     if (indices.some((idx) => idx === null)) return null;
-    return indices as [number, number, number];
+    return indices as number[];
   },
   serialize(value) {
     return value.map((idx) => MODEL_SLUGS[idx] ?? MODEL_SLUGS[0]).join(',');
   },
   eq(a, b) {
-    return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+    return a.length === b.length && a.every((v, i) => v === b[i]);
   },
 }).withDefault([...DEFAULT_FLOW_MODELS]);
 
