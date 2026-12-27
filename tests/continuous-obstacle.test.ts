@@ -1,8 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOW_MAT_CASTLE, FLOW_MAT_FLUID, FLOW_OBSTACLE_RECTS, FlowSimulation } from '../src/flowSimulation.ts';
+import {
+  FLOW_MAT_BONE,
+  FLOW_MAT_FLUID,
+  FLOW_MAT_PLASTER,
+  FLOW_MAT_STONE,
+  FLOW_OBSTACLE_RECTS,
+  FLOW_SOLID_MATERIALS,
+  FlowSimulation,
+} from '../src/flowSimulation.ts';
 
-test('castle solid particles are spawned from FLOW_OBSTACLE_RECTS with springs and openings intact', () => {
+test('composite castle spawns soft sandstone, cut stone, and hard iron-granite bones with springs and openings intact', () => {
   const solidRects: number[][] = [];
   const springBuilds: number[][] = [];
   const reactions: number[][] = [];
@@ -22,20 +30,33 @@ test('castle solid particles are spawned from FLOW_OBSTACLE_RECTS with springs a
   } });
 
   const flow = new FlowSimulation(0);
+  const solidSet = new Set<number>(FLOW_SOLID_MATERIALS);
   assert.equal(solidRects.length, FLOW_OBSTACLE_RECTS.length);
-  assert.ok(solidRects.every(([mat, , , , , locked]) => mat === FLOW_MAT_CASTLE && locked === 1));
+  assert.ok(solidRects.every(([mat, , , , , locked]) => solidSet.has(mat) && locked === 1));
+  for (const mat of FLOW_SOLID_MATERIALS) {
+    assert.ok(solidRects.some(([m]) => m === mat), `expected rects for obstacle material ${mat}`);
+  }
   assert.equal(flow.initialCastleParticles, FLOW_OBSTACLE_RECTS.length * 10);
-  assert.equal(springBuilds.length, 1);
-  assert.equal(springBuilds[0][0], FLOW_MAT_CASTLE);
-  assert.equal(reactions.length, 1);
-  assert.equal(reactions[0][0], FLOW_MAT_FLUID);
-  assert.equal(reactions[0][1], FLOW_MAT_CASTLE);
-  assert.ok(reactions[0][2] > 0, 'corrosion rate positive by default');
+
+  assert.equal(springBuilds.length, FLOW_SOLID_MATERIALS.length);
+  assert.deepEqual(springBuilds.map(([m]) => m), [...FLOW_SOLID_MATERIALS]);
+
+  assert.equal(reactions.length, FLOW_SOLID_MATERIALS.length);
+  assert.ok(reactions.every(([attacker]) => attacker === FLOW_MAT_FLUID));
+  const rateByMat = new Map(reactions.map(([, target, rate]) => [target, rate]));
+  const plasterRate = rateByMat.get(FLOW_MAT_PLASTER)!;
+  const stoneRate = rateByMat.get(FLOW_MAT_STONE)!;
+  const boneRate = rateByMat.get(FLOW_MAT_BONE)!;
+  assert.ok(plasterRate > stoneRate && stoneRate > boneRate && boneRate > 0,
+    `expected corrosion rates sandstone (${plasterRate}) > stone (${stoneRate}) > bone (${boneRate}) > 0`);
 
   const solid = (x: number, y: number) => FLOW_OBSTACLE_RECTS.some(([x1, y1, x2, y2]) => x >= x1 && x < x2 && y >= y1 && y < y2);
+  const matAt = (x: number, y: number) => FLOW_OBSTACLE_RECTS.find(([x1, y1, x2, y2]) => x >= x1 && x < x2 && y >= y1 && y < y2)?.[4];
   assert.ok(solid(380, 185), 'pointed central tower');
-  assert.ok(!solid(380, 235), 'tower window');
+  assert.equal(matAt(380, 185), FLOW_MAT_PLASTER, 'soft sandstone spire tip');
+  assert.equal(matAt(380, 282), FLOW_MAT_BONE, 'hard iron-granite rampart tie-beam');
+  assert.ok(!solid(380, 235), 'tower window remains open');
   assert.ok(solid(330, 330), 'castle walls');
-  assert.ok(!solid(380, 390), 'doorway');
+  assert.ok(!solid(380, 390), 'doorway remains open');
   flow.destroy();
 });

@@ -17,8 +17,12 @@ Ten AI models rendered as immiscible fluids in a tank.
   animations at once. Continuous flow compares three nozzle/castle pairs
   side-by-side at 1:1 screen pixels (in full screen, the canvas expands to the
   full viewport without stretching, anchoring castles at the bottom and pouring
-  from the top): each castle silhouette is spawned as locked, spring-welded
-  solid particles in `pvfs2d`, subscription lanes burst their per-dollar token
+  from the top): each castle is built from three locked, spring-welded obstacle
+  materials in `pvfs2d` — soft sandstone cladding/battlements (`2.6×` wear),
+  cut stone walls (`1.0×`), and hard iron-granite internal bones (`0.08×` wear:
+  spire spine, window frame, tie-beams, buttress ribs, and foundation plinth) —
+  so softer outer stone dissolves first to expose the harder internal skeleton.
+  Subscription lanes burst their per-dollar token
   quota (`treemap_deepseek.csv`) at equal peak rate and then enter cooldown
   until the next quota window while pay-as-you-go (`DeepSeek`) pours steadily
   with no cap, and each model's corrosion power rises exponentially with its

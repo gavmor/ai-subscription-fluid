@@ -4,16 +4,20 @@ import createPVFS from 'liquid-layers-wasm';
 import {
   DEFAULT_FLOW_MODELS,
   FLOW_LANES,
-  FLOW_MAT_CASTLE,
+  FLOW_MAT_BONE,
   FLOW_MAT_GAS,
+  FLOW_MAT_PLASTER,
   FLOW_MAT_SLUDGE,
+  FLOW_MAT_STONE,
   FLOW_WIDTH,
   FLOW_HEIGHT,
   FlowSimulation,
   MAX_FLOW_PARTICLES,
 } from '../src/flowSimulation.ts';
 
-test('real wasm corrosive flow etches castle into sludge and fizz bubbles under usage quotas and cooldowns', async () => {
+const isSolid = (m: number) => m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE;
+
+test('real wasm corrosive flow strips soft sandstone faster than hard iron-granite bones under usage quotas', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
 
@@ -39,11 +43,14 @@ test('real wasm corrosive flow etches castle into sludge and fizz bubbles under 
       assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0, 'zero NaN drops');
       const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
       let castleRemaining = 0;
-      for (let i = 0; i < count; i++) if (mats[i] === FLOW_MAT_CASTLE) castleRemaining++;
+      for (let i = 0; i < count; i++) if (isSolid(mats[i])) castleRemaining++;
       return {
         initialCastle: flow.initialCastleParticles,
         castleRemaining,
         integrity: flow.getCastleIntegrity(),
+        plasterIntegrity: flow.getMaterialIntegrity(FLOW_MAT_PLASTER),
+        stoneIntegrity: flow.getMaterialIntegrity(FLOW_MAT_STONE),
+        boneIntegrity: flow.getMaterialIntegrity(FLOW_MAT_BONE),
         status: flow.getQuotaStatus(),
         sawGas,
         sawSludge,
@@ -55,7 +62,7 @@ test('real wasm corrosive flow etches castle into sludge and fizz bubbles under 
 
   const fable = runModel(8, 660, 1);    // Ultra, 50% cap (intel 62, 2.10x, 67p burst -> 9.3s cooldown)
   const deepseek = runModel(9, 660, 1); // pay-as-you-go API (intel 38, 0.35x, steady uncapped stream)
-  const hydro = runModel(0, 660, 2);    // Hydrogen 2x speed stability check
+  const hydro = runModel(0, 660, 2);    // Hydrogen 2x speed stability & differential wear check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
   assert.ok(fable.integrity < 0.96, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
@@ -71,9 +78,13 @@ test('real wasm corrosive flow etches castle into sludge and fizz bubbles under 
 
   assert.ok(hydro.castleRemaining < hydro.initialCastle, `2x speed Hydrogen corroded castle (${hydro.initialCastle} -> ${hydro.castleRemaining})`);
   assert.equal(hydro.sawCooldown, true, 'Hydrogen also hits cooldown at the end of its quota window');
+  assert.ok(hydro.plasterIntegrity < hydro.boneIntegrity,
+    `soft sandstone (${(hydro.plasterIntegrity * 100).toFixed(1)}%) eroded significantly faster than hard iron-granite bones (${(hydro.boneIntegrity * 100).toFixed(1)}%)`);
+  assert.ok(hydro.stoneIntegrity < hydro.boneIntegrity,
+    `cut stone (${(hydro.stoneIntegrity * 100).toFixed(1)}%) eroded faster than hard iron-granite bones (${(hydro.boneIntegrity * 100).toFixed(1)}%)`);
 });
 
-test('real wasm flow resize keeps 1:1 pixels, anchors castle at the bottom, and preserves corrosion state', async () => {
+test('real wasm flow resize keeps 1:1 pixels, anchors composite castle at bottom, and preserves corrosion state', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
   const flow = new FlowSimulation(0, 253, 500); // Hydrogen (pours across 7.9s window)
@@ -83,7 +94,7 @@ test('real wasm flow resize keeps 1:1 pixels, anchors castle at the bottom, and 
     const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
     let sumX = 0, maxY = -Infinity, n = 0;
     for (let i = 0; i < count; i++) {
-      if (mats[i] === FLOW_MAT_CASTLE) {
+      if (isSolid(mats[i])) {
         sumX += pos[2 * i];
         if (pos[2 * i + 1] > maxY) maxY = pos[2 * i + 1];
         n++;
