@@ -45,8 +45,10 @@ export {
 export const FLOW_WIDTH = 760;
 export const FLOW_HEIGHT = 500;
 export const FLOW_LANES = 3;
+export const MIN_FLOW_LANES = 1;
+export const MAX_FLOW_LANES = 6;
 export const MAX_FLOW_PARTICLES = 9000;
-export const DEFAULT_FLOW_MODELS: readonly [number, number, number] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
+export const DEFAULT_FLOW_MODELS: readonly number[] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
 
 /** Simulated seconds per equal-dollar quota window at 1x speed. */
 export const QUOTA_CYCLE_SECONDS = 10;
@@ -164,7 +166,7 @@ export class FlowSimulation {
     obstacleId: ObstacleId = 'castle',
     compositionId: CompositionId = 'native',
   ) {
-    this.simW = Math.max(180, Math.round(width));
+    this.simW = Math.max(120, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
     this.obstacleId = obstacleId;
     this.compositionId = compositionId;
@@ -297,7 +299,7 @@ export class FlowSimulation {
    */
   resize(width: number, height: number): void {
     const sim = this.sim;
-    const nextW = Math.max(180, Math.round(width));
+    const nextW = Math.max(120, Math.round(width));
     const nextH = Math.max(260, Math.round(height));
     if (nextW === this.simW && nextH === this.simH) return;
     const dx = (nextW - this.simW) / 2;

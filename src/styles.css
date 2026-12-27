@@ -115,7 +115,7 @@ body {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--flow-lanes, 3), minmax(0, 1fr));
   pointer-events: none;
   z-index: 4;
 }
