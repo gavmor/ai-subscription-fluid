@@ -23,7 +23,6 @@ try {
   const evaluate = async expression => { const result = await send('Runtime.evaluate', { expression, returnByValue: true }); if (result.exceptionDetails) throw Error(result.exceptionDetails.text); return result.result.value; };
   const click = async expression => { const box = await evaluate(`(() => { const e = ${expression}; if (!e) return null; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`); assert(box, `missing element: ${expression}`); await send('Input.dispatchMouseEvent', { type:'mousePressed', ...box, button:'left', clickCount:1 }); await send('Input.dispatchMouseEvent', { type:'mouseReleased', ...box, button:'left', clickCount:1 }); await sleep(300); };
   await send('Page.navigate', { url:'http://127.0.0.1:5173/' }); await sleep(1500);
-  await click("[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='Continuous flow')");
   await click("[...document.querySelectorAll('.flow-controls button')].find(e=>e.textContent.trim()==='Full screen')");
   assert.equal(await evaluate("document.fullscreenElement?.className"), 'flow-wrap', 'browser did not enter fullscreen');
   assert.equal(await evaluate("(() => { const c = document.querySelector('.flow-wrap canvas'); return c.width === window.innerWidth && c.height === window.innerHeight; })()"), true, 'fullscreen did not resize canvas buffer to viewport');

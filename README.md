@@ -11,10 +11,13 @@ Ten AI models rendered as immiscible fluids in a tank.
   sink and DeepSeek V4.1 Flash (Intel 38, pay-as-you-go via compute.cheap)
   floats on top. The **Cream rises** Mantine Switch inverts density
   (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
-- The **Tank / Continuous flow** buttons mount only the selected view (stored
-  in URL query parameters via `nuqs`, alongside `cream`, `models`, `rate`, and
-  `velocity`). Switching resets the view being left, rather than running two
-  animations at once. Continuous flow compares three nozzle/castle pairs
+- Both interactive experiments live together on **one long-form article page**
+  with Mantine control panels, live model-parameter table, methodology, and
+  qualitative takeaways (`nuqs` persists `cream`, `models`, `rate`, and
+  `velocity` in URL query parameters, and `?mode=flow` scrolls directly to
+  Experiment II). Off-screen simulations auto-pause via `IntersectionObserver`
+  so only visible WASM loops run.
+- **Experiment II (Quotas & castle bones)** compares three nozzle/castle pairs
   side-by-side at 1:1 screen pixels (in full screen, the canvas expands to the
   full viewport without stretching, anchoring castles at the bottom and pouring
   from the top): each castle is built from three locked, spring-welded obstacle
@@ -29,8 +32,9 @@ Ten AI models rendered as immiscible fluids in a tank.
   intelligence index on the same 6× span as tank density
   (`0.35 * 6^((intel-38)/24)`), with stoichiometric neutralization, heavy
   sludge runoff, and rising fizz bubbles that pop at the free surface. The
-  controls select the three models and adjust shared speed and inlet velocity;
-  it is an illustrative model, not a measured benchmark.
+  Mantine control deck provides comparison presets, lane pickers, shared speed
+  and inlet-velocity sliders; it is an illustrative model, not a measured
+  benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
   $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's

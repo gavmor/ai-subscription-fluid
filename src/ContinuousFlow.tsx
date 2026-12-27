@@ -1,5 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Button } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Slider,
+  Stack,
+  Text,
+} from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
 import { MODELS } from './data';
@@ -22,6 +33,18 @@ import { flowModelsParser, flowRateParser, flowVelocityParser } from './searchPa
 
 const SOLID_SPEC_BY_MAT: (ObstacleMaterialSpec | undefined)[] = [];
 for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
+
+const MODEL_SELECT_DATA = MODELS.map((m, i) => ({
+  value: String(i),
+  label: `${m.name} (${m.plan})`,
+}));
+
+const LANE_PRESETS: readonly { label: string; models: readonly [number, number, number] }[] = [
+  { label: 'Default (DeepSeek · Hydrogen · Fable)', models: [9, 0, 8] },
+  { label: 'Frontier sprint (Neon · Astra · Fable)', models: [1, 5, 8] },
+  { label: 'Workhorse race (Terra · Sonnet · Hydrogen)', models: [3, 6, 0] },
+  { label: 'Anthropic ladder (Sonnet · Opus · Fable)', models: [6, 7, 8] },
+];
 
 function parseHexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -155,8 +178,22 @@ export function ContinuousFlow() {
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [laneHuds, setLaneHuds] = useState<LaneHud[]>(() => initialLaneHuds(models));
-  const values = useRef({ rate, velocity, running });
-  values.current = { rate, velocity, running };
+  const inViewportRef = useRef(true);
+  const values = useRef({ rate, velocity, running, fullscreen });
+  values.current = { rate, velocity, running, fullscreen };
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        inViewportRef.current = entry?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const setLaneModel = (lane: number, value: number) => {
     void setModels((prev) => {
@@ -247,6 +284,7 @@ export function ContinuousFlow() {
     setLaneHuds(initialLaneHuds(laneModels));
 
     let frame = 0, last = 0, lastHud = 0;
+    let paintedOnce = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let simulations: FlowSimulation[] = [];
@@ -256,6 +294,12 @@ export function ContinuousFlow() {
       const surface = surfaceRef.current;
       if (!surface) return;
       const v = values.current;
+      const activeInView = inViewportRef.current || v.fullscreen;
+      if (!activeInView && paintedOnce) {
+        last = 0;
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
       last = now;
 
@@ -268,7 +312,7 @@ export function ContinuousFlow() {
 
       for (let lane = 0; lane < FLOW_LANES; lane++) {
         const simulation = simulations[lane];
-        if (v.running) simulation.step(dt, v.rate, v.velocity);
+        if (v.running && activeInView) simulation.step(dt, v.rate, v.velocity);
         const quota = simulation.getQuotaStatus();
         if (nextHuds) {
           nextHuds.push({
@@ -358,6 +402,7 @@ export function ContinuousFlow() {
       }
 
       ctx.putImageData(img, 0, 0);
+      paintedOnce = true;
       if (nextHuds) setLaneHuds(nextHuds);
 
       frame = requestAnimationFrame(draw);
@@ -384,68 +429,160 @@ export function ContinuousFlow() {
     };
   }, [m0, m1, m2, resetTick]);
 
-  return <>
-    <div class="title">Usage quotas &amp; corrosion over three control surfaces</div>
-    <div class="subtitle">
-      Three models pour their per-dollar quota side-by-side over composite castles: soft sandstone strips away first, cut stone follows, and hard iron-granite bones resist underneath.
-    </div>
-    <div class="flow-wrap" ref={wrap}>
-      <div class="flow-stage">
-        <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding composite castles" />
-        <div class="flow-lanes-overlay" aria-hidden="true">
-          {[0, 1, 2].map((lane) => {
-            const mod = MODELS[models[lane]];
-            const pwr = modelCorrosionPower(mod.intelligence);
-            const hud = laneHuds[lane] ?? initialLaneHuds(models)[lane];
-            const isCooldown = hud.quota.state === 'cooldown';
-            const accent = isCooldown ? '#d97706' : mod.color;
-            const statusText = hud.quota.state === 'payg'
-              ? 'PAYG · NO CAP'
-              : hud.quota.state === 'pouring'
-                ? `POURING · ${Math.round(hud.quota.barFraction * 100)}%`
-                : `COOLDOWN ${hud.quota.cooldownRemaining.toFixed(1)}s`;
-            return (
-              <div class="flow-lane-hud" key={lane}>
-                <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
-                <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · castle {hud.integrity}%</div>
-                <div class="flow-quota-track">
-                  <div
-                    class="flow-quota-fill"
-                    style={{ width: `${(hud.quota.barFraction * 100).toFixed(1)}%`, background: accent }}
-                  />
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void wrap.current?.requestFullscreen();
+  };
+
+  return (
+    <Paper withBorder radius="md" p="sm" className="experiment-card">
+      <div class="flow-wrap" ref={wrap}>
+        <div class="flow-stage">
+          <canvas
+            ref={canvas}
+            width={FLOW_WIDTH}
+            height={FLOW_HEIGHT}
+            aria-label="Three model streams pouring under usage quotas and corroding composite castles"
+          />
+          <div class="flow-lanes-overlay" aria-hidden="true">
+            {[0, 1, 2].map((lane) => {
+              const mod = MODELS[models[lane]];
+              const pwr = modelCorrosionPower(mod.intelligence);
+              const hud = laneHuds[lane] ?? initialLaneHuds(models)[lane];
+              const isCooldown = hud.quota.state === 'cooldown';
+              const accent = isCooldown ? '#d97706' : mod.color;
+              const statusText = hud.quota.state === 'payg'
+                ? 'PAYG · NO CAP'
+                : hud.quota.state === 'pouring'
+                  ? `POURING · ${Math.round(hud.quota.barFraction * 100)}%`
+                  : `COOLDOWN ${hud.quota.cooldownRemaining.toFixed(1)}s`;
+              return (
+                <div class="flow-lane-hud" key={lane}>
+                  <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
+                  <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · castle {hud.integrity}%</div>
+                  <div class="flow-quota-track">
+                    <div
+                      class="flow-quota-fill"
+                      style={{ width: `${(hud.quota.barFraction * 100).toFixed(1)}%`, background: accent }}
+                    />
+                  </div>
+                  <div class="flow-lane-status" style={{ color: accent }}>{statusText}</div>
                 </div>
-                <div class="flow-lane-status" style={{ color: accent }}>{statusText}</div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
+        <div class="gui-host" ref={guiHost} />
+
+        <Paper withBorder radius="sm" p="sm" mt="sm" className="control-panel flow-controls">
+          <Stack gap="sm">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                Quota &amp; Corrosion Controls
+              </Text>
+              <Group gap={6} wrap="wrap">
+                {LANE_PRESETS.map((preset) => {
+                  const active = preset.models[0] === models[0]
+                    && preset.models[1] === models[1]
+                    && preset.models[2] === models[2];
+                  return (
+                    <Button
+                      key={preset.label}
+                      size="compact-xs"
+                      variant={active ? 'light' : 'subtle'}
+                      onClick={() => void setModels([...preset.models] as [number, number, number])}
+                    >
+                      {preset.label}
+                    </Button>
+                  );
+                })}
+              </Group>
+            </Group>
+
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+              {[0, 1, 2].map((lane) => {
+                const mod = MODELS[models[lane]];
+                return (
+                  <NativeSelect
+                    key={lane}
+                    size="xs"
+                    label={
+                      <Group gap={6} wrap="nowrap">
+                        <span class="swatch-dot" style={{ background: mod.color }} />
+                        <span>Lane {lane + 1}</span>
+                      </Group>
+                    }
+                    value={String(models[lane])}
+                    data={MODEL_SELECT_DATA}
+                    onChange={(e: { currentTarget: HTMLSelectElement }) =>
+                      setLaneModel(lane, Number(e.currentTarget.value))
+                    }
+                  />
+                );
+              })}
+            </SimpleGrid>
+
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <div>
+                <Group justify="space-between" mb={4}>
+                  <Text size="xs" fw={500}>Simulation speed (quota &amp; pour rate)</Text>
+                  <Badge size="xs" variant="light" color="gray">{rate.toFixed(1)}×</Badge>
+                </Group>
+                <Slider
+                  size="sm"
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  value={rate}
+                  label={(v: number) => `${v.toFixed(1)}×`}
+                  onChange={(v: number) => void setRate(v)}
+                />
+              </div>
+              <div>
+                <Group justify="space-between" mb={4}>
+                  <Text size="xs" fw={500}>Inlet jet velocity</Text>
+                  <Badge size="xs" variant="light" color="gray">{velocity.toFixed(1)}×</Badge>
+                </Group>
+                <Slider
+                  size="sm"
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  value={velocity}
+                  label={(v: number) => `${v.toFixed(1)}×`}
+                  onChange={(v: number) => void setVelocity(v)}
+                />
+              </div>
+            </SimpleGrid>
+
+            <Divider />
+
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="sm" wrap="wrap">
+                {OBSTACLE_MATERIALS.map((m) => (
+                  <Group key={m.id} gap={5} wrap="nowrap">
+                    <span class="swatch-square" style={{ background: m.swatchHex }} />
+                    <Text size="xs" c="dimmed">
+                      {m.label} ({m.wearMultiplier}×)
+                    </Text>
+                  </Group>
+                ))}
+              </Group>
+              <Group gap="xs" wrap="wrap">
+                <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>
+                  Reset castles
+                </Button>
+                <Button variant="default" size="xs" onClick={() => setRunning(!running)}>
+                  {running ? 'Pause' : 'Play'}
+                </Button>
+                <Button variant="default" size="xs" onClick={toggleFullscreen}>
+                  {fullscreen ? 'Exit full screen' : 'Full screen'}
+                </Button>
+              </Group>
+            </Group>
+          </Stack>
+        </Paper>
       </div>
-      <div class="gui-host" ref={guiHost} />
-      <div class="controls flow-controls">
-        {[0, 1, 2].map((lane) => (
-          <label key={lane}>
-            Model {lane + 1}{' '}
-            <select value={models[lane]} onChange={(e) => setLaneModel(lane, Number(e.currentTarget.value))}>
-              {MODELS.map((m, i) => <option key={m.name} value={i}>{m.name}</option>)}
-            </select>
-          </label>
-        ))}
-        <label>Relative flow rate: {rate.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={rate} onInput={(e) => void setRate(Number(e.currentTarget.value))} /></label>
-        <label>Inlet velocity: {velocity.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={velocity} onInput={(e) => void setVelocity(Number(e.currentTarget.value))} /></label>
-        <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>Reset</Button>
-        <Button variant="default" size="xs" onClick={() => setRunning(!running)}>{running ? 'Pause' : 'Play'}</Button>
-        <Button variant="default" size="xs" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void wrap.current?.requestFullscreen(); }}>{fullscreen ? 'Exit full screen' : 'Full screen'}</Button>
-      </div>
-    </div>
-    <div class="footnote">
-      Castle materials:{' '}
-      {OBSTACLE_MATERIALS.map((m, i) => (
-        <span key={m.id}>
-          {i > 0 ? ' · ' : ''}
-          <span style={{ color: m.swatchHex }}>■</span> {m.label} ({m.wearMultiplier}× wear)
-        </span>
-      ))}.{' '}
-      Subscription lanes burst their per-dollar token quota (treemap_deepseek.csv) at equal peak speed and then enter cooldown until the next window; pay-as-you-go (DeepSeek) pours steadily with no cap. Corrosion power follows the same 6× intelligence curve as tank density.
-    </div>
-  </>;
+    </Paper>
+  );
 }
