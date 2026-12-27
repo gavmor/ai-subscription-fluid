@@ -145,14 +145,15 @@ export function App() {
               To watch volume, cooldowns, and capability interact across different kinds of work,
               the rig below pits three models side-by-side over configurable{' '}
               <strong>composite obstacles</strong> made of up to three locked, spring-welded
-              materials in <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>2.6× wear</Code>),
-              medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and hard{' '}
-              <strong>iron-granite bones</strong> (<Code>0.08× wear</Code>). Pick from six
-              architectures—a classic composite castle, an <em>armored vault</em> (hard shell
-              hiding a soft treasury core), <em>cascade baffles</em> (staggered trays where pooled
-              acid keeps reacting during cooldowns), a <em>truss arch bridge</em>, a{' '}
-              <em>concentric geode</em>, or a <em>porous sandstone reef</em>—and swap or invert
-              their material compositions to stress-test volume vs. penetration.
+              materials in <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>5.5× wear</Code>,
+              melts like chalk), medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and
+              near-impervious <strong>iron-granite bones</strong> (<Code>0.015× wear</Code>—nearly
+              370× tougher than sandstone, neutralizing weak acid on contact). Pick from six
+              architectures—a classic composite castle, an <em>armored vault</em> (a watertight
+              iron-granite dome shielding a soft treasury core), <em>cascade baffles</em> (staggered
+              trays where pooled acid keeps reacting during cooldowns), a <em>truss arch bridge</em>,
+              a <em>concentric geode</em>, or a <em>porous sandstone reef</em>—and swap or invert
+              their material compositions to stress-test volume vs. armor.
             </Text>
 
             <Text className="prose">
@@ -169,10 +170,11 @@ export function App() {
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> Compare the <em>Porous sandstone reef</em> against the{' '}
               <em>Armored vault</em>. On the soft reef, Hydrogen&apos;s huge quota and DeepSeek&apos;s
-              uncapped stream chew through the caverns while Fable sits in cooldown. Switch to the{' '}
-              <em>Armored vault</em> (or invert the castle&apos;s composition) and the dynamic
-              flips: weak streams bounce off the iron-granite dome, while high-potency frontier
-              bursts punch through the roof plug and hollow out the soft core beneath.
+              uncapped stream dissolve the sandstone caverns rapidly while Fable sits in cooldown.
+              Switch to the <em>Armored vault</em> and the watertight iron-granite dome deflects
+              every stream cleanly over its shoulders—then switch composition to{' '}
+              <em>All sandstone</em> or <em>Inverted</em> to watch the exact same silhouette melt
+              open.
             </Text>
           </Stack>
         </section>
@@ -309,7 +311,7 @@ export function App() {
                 <Text size="sm" c="dimmed" lh={1.55}>
                   DeepSeek&apos;s uncapped stream quietly overtakes capped frontier bursts on soft
                   cladding simply by never entering cooldown—yet its 0.35× potency neutralizes
-                  rapidly once it hits the 0.08×-wear iron-granite skeleton.
+                  rapidly once it hits the 0.015×-wear iron-granite skeleton.
                 </Text>
               </Paper>
 

@@ -24,8 +24,8 @@ Ten AI models rendered as immiscible fluids in a tank.
   `baffles`, `bridge`, `geode`, `reef`) can be paired with five material
   compositions (`native`, `soft`, `stone`, `armored`, `inverted`) built from
   three locked, spring-welded obstacle materials in `pvfs2d` — soft sandstone
-  (`2.6×` wear), cut stone (`1.0×`), and hard iron-granite bones (`0.08×`
-  wear). Subscription lanes burst their per-dollar token
+  (`5.5×` wear), cut stone (`1.0×`), and near-impervious iron-granite bones
+  (`0.015×` wear). Subscription lanes burst their per-dollar token
   quota (`treemap_deepseek.csv`) at equal peak rate and then enter cooldown
   until the next quota window while pay-as-you-go (`DeepSeek`) pours steadily
   with no cap, and each model's corrosion power rises exponentially with its
