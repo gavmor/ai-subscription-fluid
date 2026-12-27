@@ -19,7 +19,7 @@ importers:
         version: 0.21.0
       liquid-layers-wasm:
         specifier: github:gavmor/liquid-layers-wasm#main
-        version: https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/01a3f0268b8e6bf74b636d8a55180172d71ef4af
+        version: https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/841cb988403a6073856588c24c33e23ea46f2254
       nuqs:
         specifier: ^2.10.3
         version: 2.10.3(react@19.3.1)
@@ -859,9 +859,9 @@ packages:
   lil-gui@0.21.0:
     resolution: {integrity: sha512-tpvxN7v1GvE/Tv+GRopfOp0W7fVEjF4PltkuX8vOCIfim22rD1ztvfkoEMcv9lzQeuNUSeIrUmUjBwmlW/oUew==}
 
-  liquid-layers-wasm@https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/01a3f0268b8e6bf74b636d8a55180172d71ef4af:
-    resolution: {gitHosted: true, integrity: sha512-rW1UezsFaUgRXl9z+DECRV+WCN8X3eakhpsDhgmllvXZFwFAkGJ64OhU/8uVVvv59Nza9pD3XlkMVe4yL2rLeQ==, tarball: https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/01a3f0268b8e6bf74b636d8a55180172d71ef4af}
-    version: 0.2.0
+  liquid-layers-wasm@https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/841cb988403a6073856588c24c33e23ea46f2254:
+    resolution: {gitHosted: true, integrity: sha512-qVUSCNpIbyz0D4mQ0EMjlsZtVOi2WPXBVELWbcyjBILukKZzEla8weCCrXmwL2FBE1pngBCwq43/Z6URnq9HGg==, tarball: https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/841cb988403a6073856588c24c33e23ea46f2254}
+    version: 0.2.1
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
@@ -1874,7 +1874,7 @@ snapshots:
 
   lil-gui@0.21.0: {}
 
-  liquid-layers-wasm@https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/01a3f0268b8e6bf74b636d8a55180172d71ef4af: {}
+  liquid-layers-wasm@https://codeload.github.com/gavmor/liquid-layers-wasm/tar.gz/841cb988403a6073856588c24c33e23ea46f2254: {}
 
   lru-cache@5.1.1:
     dependencies:
