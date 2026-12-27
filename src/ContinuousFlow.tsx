@@ -4,6 +4,7 @@ import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
 import { MODELS } from './data';
 import {
+  CASTLE_NOZZLE_TOP,
   FLOW_HEIGHT,
   FLOW_LANES,
   FLOW_MAT_CASTLE,
@@ -281,27 +282,74 @@ export function ContinuousFlow() {
 
       ctx.putImageData(img, 0, 0);
 
-      // Lane dividers and per-lane headers
-      const fontSize = Math.max(11, Math.min(15, Math.round(bufW / 68)));
-      ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+      // Lane dividers, per-lane headers, quota/cooldown gauges, and nozzle lips
+      const fontSize = Math.max(11, Math.min(14, Math.round(bufW / 72)));
+      const subFontSize = Math.max(10, fontSize - 2);
+      const statusFontSize = Math.max(9, fontSize - 2);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       for (let lane = 0; lane < FLOW_LANES; lane++) {
         const xStart = Math.floor((lane * bufW) / FLOW_LANES);
         const xEnd = Math.floor(((lane + 1) * bufW) / FLOW_LANES);
+        const laneW = xEnd - xStart;
         if (lane > 0) {
           ctx.fillStyle = 'rgba(136, 136, 136, 0.28)';
           ctx.fillRect(xStart, 0, 1, bufH);
         }
         const mod = MODELS[laneModels[lane]];
         const pwr = modelCorrosionPower(mod.intelligence);
+        const quota = simulations[lane].getQuotaStatus();
         const cx = (xStart + xEnd) / 2;
-        ctx.fillStyle = mod.color;
-        ctx.fillText(mod.name, cx, 8);
-        ctx.fillStyle = 'rgba(128, 128, 128, 0.9)';
-        ctx.font = `500 ${Math.max(10, fontSize - 2)}px system-ui, -apple-system, sans-serif`;
-        ctx.fillText(`intel ${mod.intelligence} · ${pwr.toFixed(2)}× · castle ${integrities[lane]}%`, cx, 10 + fontSize);
+
+        // Line 1: Model name + plan
         ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.fillStyle = mod.color;
+        ctx.fillText(`${mod.name} · ${mod.plan}`, cx, 6);
+
+        // Line 2: Intelligence, corrosion multiplier, remaining castle integrity
+        ctx.font = `500 ${subFontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.fillStyle = 'rgba(128, 128, 128, 0.92)';
+        const line2Y = 8 + fontSize;
+        ctx.fillText(`intel ${mod.intelligence} · ${pwr.toFixed(2)}× · castle ${integrities[lane]}%`, cx, line2Y);
+
+        // Quota / cooldown progress bar
+        const barW = Math.min(156, Math.max(88, laneW - 56));
+        const barH = 5;
+        const barX = Math.round(cx - barW / 2);
+        const barY = line2Y + subFontSize + 5;
+        ctx.fillStyle = 'rgba(128, 128, 128, 0.22)';
+        ctx.fillRect(barX, barY, barW, barH);
+        const fillW = Math.round(barW * quota.barFraction);
+        const isCooldown = quota.state === 'cooldown';
+        ctx.fillStyle = isCooldown ? '#d97706' : mod.color;
+        if (fillW > 0) ctx.fillRect(barX, barY, fillW, barH);
+
+        // Status label
+        ctx.font = `600 ${statusFontSize}px system-ui, -apple-system, sans-serif`;
+        const statusY = barY + barH + 3;
+        if (quota.state === 'payg') {
+          ctx.fillStyle = mod.color;
+          ctx.fillText('PAYG · NO CAP', cx, statusY);
+        } else if (quota.state === 'pouring') {
+          ctx.fillStyle = mod.color;
+          ctx.fillText(`POURING · ${Math.round(quota.barFraction * 100)}%`, cx, statusY);
+        } else {
+          ctx.fillStyle = '#d97706';
+          ctx.fillText(`COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`, cx, statusY);
+        }
+
+        // Nozzle aperture right above particle spawn
+        const nozzleW = 70;
+        const nozzleX = Math.round(cx - nozzleW / 2);
+        const nozzleY = CASTLE_NOZZLE_TOP - 6;
+        if (isCooldown) {
+          ctx.strokeStyle = 'rgba(128, 128, 128, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(nozzleX + 0.5, nozzleY + 0.5, nozzleW - 1, 3);
+        } else {
+          ctx.fillStyle = mod.color;
+          ctx.fillRect(nozzleX, nozzleY, nozzleW, 4);
+        }
       }
 
       frame = requestAnimationFrame(draw);
@@ -329,12 +377,12 @@ export function ContinuousFlow() {
   }, [m0, m1, m2, resetTick]);
 
   return <>
-    <div class="title">Continuous flow &amp; corrosion over three control surfaces</div>
+    <div class="title">Usage quotas &amp; corrosion over three control surfaces</div>
     <div class="subtitle">
-      Three models flow side-by-side over identical castles; corrosion power rises exponentially with intelligence on the same 6× scale as tank density.
+      Three models pour their per-dollar quota side-by-side over identical castles: subscriptions burst until capped then cool down, pay-as-you-go streams steadily, and corrosion power rises exponentially with intelligence.
     </div>
     <div class="flow-wrap" ref={wrap}>
-      <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams flowing side by side and corroding identical castles" />
+      <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding identical castles" />
       <div class="gui-host" ref={guiHost} />
       <div class="controls flow-controls">
         {[0, 1, 2].map((lane) => (
@@ -353,7 +401,7 @@ export function ContinuousFlow() {
       </div>
     </div>
     <div class="footnote">
-      Each castle is spawned as locked, spring-welded solid particles in pvfs2d. Corrosion power follows the same 6× intelligence curve as tank density: pitted stone softens, detaches into heavy sludge runoff, and nucleates rising fizz bubbles that pop at the free surface while spent fluid neutralizes.
+      Each castle is spawned as locked, spring-welded solid particles in pvfs2d. Subscription lanes burst their per-dollar token quota (treemap_deepseek.csv) at equal peak speed and then enter cooldown until the next window; pay-as-you-go (DeepSeek) pours steadily with no cap. Corrosion power follows the same 6× intelligence curve as tank density: pitted stone softens, detaches into heavy sludge runoff, and nucleates rising fizz bubbles.
     </div>
   </>;
 }
