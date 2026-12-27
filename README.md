@@ -13,12 +13,13 @@ Ten AI models rendered as immiscible fluids in a tank.
   (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
 - The **Tank / Continuous flow** buttons mount only the selected view. Switching
   resets the view being left, rather than running two animations at once.
-  Continuous flow is an illustrative once-through comparison: the same
-  adjustable relative rate and velocity apply to all samples, and grey
-  chip silhouettes are identical collision obstacles. Solver particles are emitted
-  continuously, drained near the outlet, and capped at 6,000; the controls
-  adjust emission rate and inlet velocity. It is not a measured corrosion
-  or throughput model; no corrosion is calculated.
+  Continuous flow is an illustrative once-through comparison: the castle
+  silhouette is spawned as locked, spring-welded solid particles in `pvfs2d`,
+  and each model's corrosion power rises exponentially with its intelligence
+  index on the same 6× span as tank density (`0.35 * 6^((intel-38)/24)`), with
+  stoichiometric neutralization, heavy sludge runoff, and rising fizz bubbles
+  that pop at the free surface. The controls adjust emission rate and inlet
+  velocity; it is an illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
   $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's
