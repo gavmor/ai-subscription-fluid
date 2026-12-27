@@ -33,7 +33,11 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
   const slowFlow = new FlowSimulation(9); // DeepSeek (intel 38)
   const ratio = modelCorrosionPower(MODELS[8].intelligence) / modelCorrosionPower(MODELS[9].intelligence);
   assert.ok(Math.abs(ratio - 6) < 1e-6, `6x span from intel 38 to 62 (got ${ratio})`);
-  assert.ok(Math.abs(mock.reactions[0][2] / mock.reactions[1][2] - 6) < 1e-6, 'reaction rate scales directly with intelligence power');
+  assert.equal(mock.reactions.length, 6, '3 obstacle reactions registered per simulation');
+  for (let i = 0; i < 3; i++) {
+    assert.ok(Math.abs(mock.reactions[i][2] / mock.reactions[i + 3][2] - 6) < 1e-6,
+      `obstacle material ${i} reaction rate scales 6x from intel 38 to 62`);
+  }
   slowFlow.destroy();
 
   flow.step(1 / 30, 1, 1);

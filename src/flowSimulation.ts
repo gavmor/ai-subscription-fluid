@@ -7,10 +7,94 @@ export const MAX_FLOW_PARTICLES = 6000;
 export const DEFAULT_FLOW_MODELS: readonly [number, number, number] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
 
 export const FLOW_MAT_FLUID = 0;
-export const FLOW_MAT_CASTLE = 1;
+export const FLOW_MAT_STONE = 1;
+/** Backwards-compatible alias for medium masonry stone. */
+export const FLOW_MAT_CASTLE = FLOW_MAT_STONE;
 export const FLOW_MAT_SLUDGE = 2;
 export const FLOW_MAT_SPENT = 3;
 export const FLOW_MAT_GAS = 4;
+/** Soft sandstone / plaster exterior cladding and battlements (erodes quickly). */
+export const FLOW_MAT_PLASTER = 5;
+/** Hard iron-granite internal skeleton ("bones" — resists corrosion). */
+export const FLOW_MAT_BONE = 6;
+
+export const FLOW_SOLID_MATERIALS = [FLOW_MAT_PLASTER, FLOW_MAT_STONE, FLOW_MAT_BONE] as const;
+
+export interface ObstacleMaterialSpec {
+  id: number;
+  code: 'S' | '#' | 'B';
+  label: string;
+  /** Relative corrosion rate multiplier (>1 softer, <1 harder). */
+  wearMultiplier: number;
+  /** Stoichiometric neutralization factor (higher = neutralizes acid faster). */
+  stoich: number;
+  gasChance: number;
+  fizzImpulse: number;
+  density: number;
+  viscosity: number;
+  springStiffness: number;
+  springBreakCharge: number;
+  intactRgb: readonly [number, number, number];
+  pittedRgb: readonly [number, number, number];
+  swatchHex: string;
+}
+
+export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
+  {
+    id: FLOW_MAT_PLASTER,
+    code: 'S',
+    label: 'Sandstone (soft)',
+    wearMultiplier: 2.6,
+    stoich: 0.55,
+    gasChance: 0.36,
+    fizzImpulse: 0.032,
+    density: 1.25,
+    viscosity: 0.9,
+    springStiffness: 0.22,
+    springBreakCharge: 0.5,
+    intactRgb: [204, 184, 148],
+    pittedRgb: [122, 96, 66],
+    swatchHex: '#ccb894',
+  },
+  {
+    id: FLOW_MAT_STONE,
+    code: '#',
+    label: 'Cut stone',
+    wearMultiplier: 1.0,
+    stoich: 1.05,
+    gasChance: 0.26,
+    fizzImpulse: 0.025,
+    density: 1.35,
+    viscosity: 0.94,
+    springStiffness: 0.35,
+    springBreakCharge: 0.35,
+    intactRgb: [142, 149, 158],
+    pittedRgb: [73, 54, 43],
+    swatchHex: '#8e959e',
+  },
+  {
+    id: FLOW_MAT_BONE,
+    code: 'B',
+    label: 'Iron-granite bones (hard)',
+    wearMultiplier: 0.08,
+    stoich: 3.0,
+    gasChance: 0.12,
+    fizzImpulse: 0.014,
+    density: 1.5,
+    viscosity: 0.98,
+    springStiffness: 0.55,
+    springBreakCharge: 0.2,
+    intactRgb: [78, 88, 102],
+    pittedRgb: [98, 56, 44],
+    swatchHex: '#4e5866',
+  },
+];
+
+const OBSTACLE_MAT_BY_CODE: Record<string, number> = {
+  S: FLOW_MAT_PLASTER,
+  '#': FLOW_MAT_STONE,
+  B: FLOW_MAT_BONE,
+};
 
 /** Simulated seconds per equal-dollar quota window at 1x speed. */
 export const QUOTA_CYCLE_SECONDS = 10;
@@ -22,9 +106,6 @@ export const CASTLE_NOZZLE_TOP = 72;
 
 const FLOW_MAT_EVAPORATE = -2;
 const BASE_CORROSION_RATE = 0.05;
-const CORROSION_STOICH = 1.05;
-const CORROSION_GAS_CHANCE = 0.28;
-const CORROSION_FIZZ_IMPULSE = 0.025;
 const CASTLE_RECT_INSET = 1.1;
 const CASTLE_TARGET_SPACING_PX = 3.2;
 const CASTLE_BOTTOM_MARGIN = 45;
@@ -92,68 +173,69 @@ export function modelCorrosionPower(intelligence: number): number {
   return 0.35 * Math.pow(6, (intelligence - 38) / 24);
 }
 
-// Traced from the supplied castle image, including its window and doorway.
-// Spawned directly as locked, spring-welded solid particles in pvfs2d so the
-// visible silhouette and the corrodible physical geometry are the same particles.
+// Traced from the supplied castle silhouette (window + doorway intact), layered into
+// three structural materials: soft sandstone facade/battlements (S), cut stone walls (#),
+// and hard iron-granite internal bones (B: spire spine, window frame, tie-beams, ribs, plinth).
 const CASTLE = [
-  '...............#................',
-  '...............##...............',
-  '..............####..............',
-  '..............####..............',
-  '.............######.............',
-  '............########............',
-  '............########............',
-  '...........#########............',
-  '............#######.............',
-  '............#######.............',
-  '............#######.............',
-  '............###..##.............',
-  '............##...##.............',
-  '............##...##.............',
-  '............##...##.............',
-  '............#######.............',
-  '............#######.............',
-  '............#######.............',
-  '......##....#########...#.......',
-  '......##..###########..###......',
-  '......####################......',
-  '......####################......',
-  '......####################......',
-  '......####################......',
-  '.###.######################..##.',
-  '.###.######################.###.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '.##############################.',
-  '################################',
-  '##############....##############',
-  '##############....##############',
-  '##############....##############',
-  '#############.....##############',
-  '#############.....##############',
-  '.############......##########...',
+  '...............S................',
+  '...............SS...............',
+  '..............SSSS..............',
+  '..............S##S..............',
+  '.............S#BB#S.............',
+  '............S##BB##S............',
+  '............S##BB##S............',
+  '...........SS##BB##S............',
+  '............S##BB#S.............',
+  '............S#BBB#S.............',
+  '............SBBBBBS.............',
+  '............BB#..BB.............',
+  '............BB...BB.............',
+  '............BB...BB.............',
+  '............BB...BB.............',
+  '............SBBBBBS.............',
+  '............S##BB#S.............',
+  '............S##BB#S.............',
+  '......SS....S##BB###S...S.......',
+  '......SS..SS###BB###S..SSS......',
+  '......SS#######BB#######SS......',
+  '......SS#######BB#######SS......',
+  '......SSBBBBBBBBBBBBBBBBSS......',
+  '......SS#B#####BB#####B#SS......',
+  '.SSS.SSS#B#####BB#####B#SSS..SS.',
+  '.SSS.SSS#B#####BB#####B#SSS.SSS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BB#######BB#######BB###SS.',
+  '.SS###BBBBBBBBBBBBBBBBBBBB###SS.',
+  '.SS###BBBBBBBBBBBBBBBBBBBB###SS.',
+  'SSS###BB####BBBBBBBB####BB###SSS',
+  'SSS###BB####BB....BB####BB###SSS',
+  'SSS###BB####BB....BB####BB###SSS',
+  'SSS###BB####BB....BB####BB###SSS',
+  'SSS###BB###BB.....BB####BB###SSS',
+  'SSS###BBBBBBB.....BBBBBBBB###SSS',
+  '.SSBBBBBBBBBB......BBBBBBBBSS...',
 ];
 
-export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, number])[] = (() => {
-  const rects: [number, number, number, number][] = [];
+export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, number, number])[] = (() => {
+  const rects: [number, number, number, number, number][] = [];
   CASTLE.forEach((row, y) => {
-    for (const match of row.matchAll(/#+/g)) {
+    for (const match of row.matchAll(/S+|#+|B+/g)) {
+      const mat = OBSTACLE_MAT_BY_CODE[match[0][0]];
       const x1 = 300 + match.index * 5, x2 = x1 + match[0].length * 5, y1 = 180 + y * 5;
-      const previous = rects.find(r => r[0] === x1 && r[2] === x2 && r[3] === y1);
+      const previous = rects.find(r => r[0] === x1 && r[2] === x2 && r[3] === y1 && r[4] === mat);
       if (previous) previous[3] += 5;
-      else rects.push([x1, y1, x2, y1 + 5]);
+      else rects.push([x1, y1, x2, y1 + 5, mat]);
     }
   });
   return rects;
 })();
 
-/** A bounded 1:1-pixel simulation for one model corroding a bottom-anchored castle under usage quotas. */
+/** A bounded 1:1-pixel simulation for one model corroding a composite castle under usage quotas. */
 export class FlowSimulation {
   private sim: number | null;
   private carry = 0;
@@ -164,6 +246,11 @@ export class FlowSimulation {
   private cycle = 1;
   private emittedTotal = 0;
   private lastRate = 1;
+  private readonly initialByMaterial: Record<number, number> = {
+    [FLOW_MAT_PLASTER]: 0,
+    [FLOW_MAT_STONE]: 0,
+    [FLOW_MAT_BONE]: 0,
+  };
   readonly quota: QuotaSpec;
   readonly initialCastleParticles: number;
 
@@ -177,28 +264,29 @@ export class FlowSimulation {
     const offsetX = (this.simW - FLOW_WIDTH) / 2;
     const offsetY = (this.simH - CASTLE_BOTTOM_MARGIN) - CASTLE_BASE_BOTTOM;
 
-    const sim = Module._pvfs_new_sim!(MAX_FLOW_PARTICLES, 6, 12000, 1024);
+    const sim = Module._pvfs_new_sim!(MAX_FLOW_PARTICLES, 8, 12000, 1024);
     this.sim = sim;
     Module._pvfs_set_sim_size!(sim, this.simW, this.simH, 0, 0, 1);
     Module._pvfs_set_max_particles!(sim, MAX_FLOW_PARTICLES);
     Module._pvfs_set_sim_gravity!(sim, 0, 0.16);
-    for (let m = 0; m < 5; m++) Module._pvfs_add_material!(sim, 1, 2, 0.25, 0.25);
+    for (let m = 0; m < 7; m++) Module._pvfs_add_material!(sim, 1, 2, 0.25, 0.25);
     Module._pvfs_set_parameters!(sim, 7.2, 0.04, 0.14, 2.0, 1.05, 1.35, 1.55, 0.8);
 
-    // Density layering: SLUDGE (1.55) > CASTLE (1.35) > FLUID (1.05) > SPENT (0.80) > GAS (0.20, negative g).
+    // Fluid, sludge, spent fluid, and buoyant fizz gas.
     Module._pvfs_set_material_physics?.(sim, FLOW_MAT_FLUID, 1.05, 1.0, 0.1);
-    Module._pvfs_set_material_physics?.(sim, FLOW_MAT_CASTLE, 1.35, 1.0, 0.94);
     Module._pvfs_set_material_physics?.(sim, FLOW_MAT_SLUDGE, 1.55, 1.0, 0.1);
     Module._pvfs_set_material_physics?.(sim, FLOW_MAT_SPENT, 0.8, 1.0, 0.1);
     Module._pvfs_set_material_physics?.(sim, FLOW_MAT_GAS, 0.2, -0.5, 0.1);
 
-    // Phase transitions: FLUID -> SPENT on neutralization, CASTLE -> SLUDGE (+ GAS), GAS pops at free surface.
     Module._pvfs_set_material_phase?.(sim, FLOW_MAT_FLUID, 0, 0, FLOW_MAT_SPENT, 1.0, 0);
-    Module._pvfs_set_material_phase?.(sim, FLOW_MAT_CASTLE, 0, 0, FLOW_MAT_SLUDGE, 1.0, 0.28);
     Module._pvfs_set_material_phase?.(sim, FLOW_MAT_GAS, 0.03, 1.4, FLOW_MAT_EVAPORATE, 0, 0);
 
-    // Viscoelastic bonds across intact castle particles soften and snap before chunks dissolve.
-    Module._pvfs_set_material_springs?.(sim, FLOW_MAT_CASTLE, 0.35, 0.08, 0.22, 0.35, 0);
+    // Composite castle materials: soft sandstone, medium stone, and hard iron-granite bones.
+    for (const spec of OBSTACLE_MATERIALS) {
+      Module._pvfs_set_material_physics?.(sim, spec.id, spec.density, 1.0, spec.viscosity);
+      Module._pvfs_set_material_phase?.(sim, spec.id, 0, 0, FLOW_MAT_SLUDGE, 1.0, 0.28);
+      Module._pvfs_set_material_springs?.(sim, spec.id, spec.springStiffness, 0.08, 0.22, spec.springBreakCharge, 0);
+    }
 
     // Keep physical castle particle spacing consistent (~3.2 px) regardless of viewport size.
     const kr = Module._pvfs_get_kernel_radius?.(sim) || 5.0;
@@ -206,10 +294,10 @@ export class FlowSimulation {
     const springRadius = Math.min(0.95, spacingRatio * 1.28);
 
     let castleParticles = 0;
-    for (const [x1, y1, x2, y2] of FLOW_OBSTACLE_RECTS) {
-      castleParticles += Module._pvfs_add_solid_rect?.(
+    for (const [x1, y1, x2, y2, mat] of FLOW_OBSTACLE_RECTS) {
+      const added = Module._pvfs_add_solid_rect?.(
         sim,
-        FLOW_MAT_CASTLE,
+        mat,
         x1 + offsetX + CASTLE_RECT_INSET,
         y1 + offsetY + CASTLE_RECT_INSET,
         x2 + offsetX - CASTLE_RECT_INSET,
@@ -218,21 +306,25 @@ export class FlowSimulation {
         1,
         0,
       ) ?? 0;
+      castleParticles += added;
+      this.initialByMaterial[mat] = (this.initialByMaterial[mat] ?? 0) + added;
     }
     this.initialCastleParticles = castleParticles;
-    Module._pvfs_build_springs?.(sim, FLOW_MAT_CASTLE, springRadius);
 
-    const rate = BASE_CORROSION_RATE * modelCorrosionPower(modelInfo.intelligence);
-    Module._pvfs_set_reaction?.(
-      sim,
-      FLOW_MAT_FLUID,
-      FLOW_MAT_CASTLE,
-      rate,
-      CORROSION_STOICH,
-      FLOW_MAT_GAS,
-      CORROSION_GAS_CHANCE,
-      CORROSION_FIZZ_IMPULSE,
-    );
+    const baseRate = BASE_CORROSION_RATE * modelCorrosionPower(modelInfo.intelligence);
+    for (const spec of OBSTACLE_MATERIALS) {
+      Module._pvfs_build_springs?.(sim, spec.id, springRadius);
+      Module._pvfs_set_reaction?.(
+        sim,
+        FLOW_MAT_FLUID,
+        spec.id,
+        baseRate * spec.wearMultiplier,
+        spec.stoich,
+        FLOW_MAT_GAS,
+        spec.gasChance,
+        spec.fizzImpulse,
+      );
+    }
   }
 
   get handle(): number | null { return this.sim; }
@@ -274,7 +366,7 @@ export class FlowSimulation {
   }
 
   /**
-   * Resizes the 1:1 simulation domain without stretching: keeps the castle
+   * Resizes the 1:1 simulation domain without stretching: keeps the composite castle
    * centered horizontally and anchored at the bottom while preserving corrosion state.
    */
   resize(width: number, height: number): void {
@@ -286,16 +378,36 @@ export class FlowSimulation {
     const dy = nextH - this.simH;
     if (sim !== null) {
       const oldRadius = Math.hypot(this.simW, this.simH) + 100;
-      Module._pvfs_unlock_particles_of_material?.(sim, this.simW / 2, this.simH / 2, oldRadius, FLOW_MAT_CASTLE);
+      for (const mat of FLOW_SOLID_MATERIALS) {
+        Module._pvfs_unlock_particles_of_material?.(sim, this.simW / 2, this.simH / 2, oldRadius, mat);
+      }
       Module._pvfs_set_sim_size!(sim, nextW, nextH, dx, dy, 0);
       const newRadius = Math.hypot(nextW, nextH) + 100;
-      Module._pvfs_lock_particles_of_material?.(sim, nextW / 2, nextH / 2, newRadius, FLOW_MAT_CASTLE);
+      for (const mat of FLOW_SOLID_MATERIALS) {
+        Module._pvfs_lock_particles_of_material?.(sim, nextW / 2, nextH / 2, newRadius, mat);
+      }
     }
     this.simW = nextW;
     this.simH = nextH;
   }
 
-  /** Remaining fraction [0, 1] of initial castle structural integrity. */
+  /** Remaining fraction [0, 1] of initial structural integrity for one obstacle material. */
+  getMaterialIntegrity(materialId: number): number {
+    const sim = this.sim;
+    const initial = this.initialByMaterial[materialId] ?? 0;
+    if (sim === null || initial <= 0) return 0;
+    const count = Module._pvfs_get_particle_count?.(sim) ?? 0;
+    if (count === 0 || !Module.HEAPU8 || !Module.HEAPF32) return 0;
+    const mats = new Uint8Array(Module.HEAPU8.buffer, Module._pvfs_get_particle_material_ids!(sim), count);
+    const charges = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_charges!(sim), count);
+    let integrity = 0;
+    for (let i = 0; i < count; i++) {
+      if (mats[i] === materialId) integrity += charges[i];
+    }
+    return Math.max(0, Math.min(1, integrity / initial));
+  }
+
+  /** Remaining fraction [0, 1] of initial composite castle structural integrity. */
   getCastleIntegrity(): number {
     const sim = this.sim;
     if (sim === null || this.initialCastleParticles <= 0) return 0;
@@ -305,7 +417,10 @@ export class FlowSimulation {
     const charges = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_charges!(sim), count);
     let integrity = 0;
     for (let i = 0; i < count; i++) {
-      if (mats[i] === FLOW_MAT_CASTLE) integrity += charges[i];
+      const m = mats[i];
+      if (m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE) {
+        integrity += charges[i];
+      }
     }
     return Math.max(0, Math.min(1, integrity / this.initialCastleParticles));
   }

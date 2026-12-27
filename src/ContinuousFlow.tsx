@@ -7,17 +7,21 @@ import {
   CASTLE_NOZZLE_TOP,
   FLOW_HEIGHT,
   FLOW_LANES,
-  FLOW_MAT_CASTLE,
   FLOW_MAT_FLUID,
   FLOW_MAT_GAS,
   FLOW_MAT_SLUDGE,
   FLOW_MAT_SPENT,
   FLOW_WIDTH,
   FlowSimulation,
+  OBSTACLE_MATERIALS,
   modelCorrosionPower,
+  type ObstacleMaterialSpec,
   type QuotaStatus,
 } from './flowSimulation';
 import { flowModelsParser, flowRateParser, flowVelocityParser } from './searchParams';
+
+const SOLID_SPEC_BY_MAT: (ObstacleMaterialSpec | undefined)[] = [];
+for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
 
 function parseHexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -300,14 +304,15 @@ export function ContinuousFlow() {
           closedNozzlePx,
         );
 
-        // Pass 1: castle solids (crisp 4x4 stone blocks)
+        // Pass 1: composite castle solids (soft sandstone, cut stone, hard iron-granite bones)
         for (let i = 0; i < count; i++) {
-          if (mats[i] !== FLOW_MAT_CASTLE) continue;
+          const spec = SOLID_SPEC_BY_MAT[mats[i]];
+          if (!spec) continue;
           const c = Math.max(0, Math.min(1, charges[i]));
           const f = flash[i] / 255;
-          let r = mixChannel(73, 142, c);
-          let g = mixChannel(54, 149, c);
-          let b = mixChannel(43, 158, c);
+          let r = mixChannel(spec.pittedRgb[0], spec.intactRgb[0], c);
+          let g = mixChannel(spec.pittedRgb[1], spec.intactRgb[1], c);
+          let b = mixChannel(spec.pittedRgb[2], spec.intactRgb[2], c);
           if (f > 0.02) {
             r = mixChannel(r, 232, f * 0.72);
             g = mixChannel(g, 248, f * 0.72);
@@ -319,7 +324,7 @@ export function ContinuousFlow() {
         // Pass 2: active fluid, neutralized spent fluid, and heavy sludge (3x3 drops)
         for (let i = 0; i < count; i++) {
           const m = mats[i];
-          if (m === FLOW_MAT_CASTLE || m === FLOW_MAT_GAS) continue;
+          if (SOLID_SPEC_BY_MAT[m] || m === FLOW_MAT_GAS) continue;
           const x = offsetX + (pos[2 * i] | 0);
           const y = pos[2 * i + 1] | 0;
           if (m === FLOW_MAT_SLUDGE) {
@@ -382,11 +387,11 @@ export function ContinuousFlow() {
   return <>
     <div class="title">Usage quotas &amp; corrosion over three control surfaces</div>
     <div class="subtitle">
-      Three models pour their per-dollar quota side-by-side over identical castles: subscriptions burst until capped then cool down, pay-as-you-go streams steadily, and corrosion power rises exponentially with intelligence.
+      Three models pour their per-dollar quota side-by-side over composite castles: soft sandstone strips away first, cut stone follows, and hard iron-granite bones resist underneath.
     </div>
     <div class="flow-wrap" ref={wrap}>
       <div class="flow-stage">
-        <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding identical castles" />
+        <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding composite castles" />
         <div class="flow-lanes-overlay" aria-hidden="true">
           {[0, 1, 2].map((lane) => {
             const mod = MODELS[models[lane]];
@@ -433,7 +438,14 @@ export function ContinuousFlow() {
       </div>
     </div>
     <div class="footnote">
-      Each castle is spawned as locked, spring-welded solid particles in pvfs2d. Subscription lanes burst their per-dollar token quota (treemap_deepseek.csv) at equal peak speed and then enter cooldown until the next window; pay-as-you-go (DeepSeek) pours steadily with no cap. Corrosion power follows the same 6× intelligence curve as tank density: pitted stone softens, detaches into heavy sludge runoff, and nucleates rising fizz bubbles.
+      Castle materials:{' '}
+      {OBSTACLE_MATERIALS.map((m, i) => (
+        <span key={m.id}>
+          {i > 0 ? ' · ' : ''}
+          <span style={{ color: m.swatchHex }}>■</span> {m.label} ({m.wearMultiplier}× wear)
+        </span>
+      ))}.{' '}
+      Subscription lanes burst their per-dollar token quota (treemap_deepseek.csv) at equal peak speed and then enter cooldown until the next window; pay-as-you-go (DeepSeek) pours steadily with no cap. Corrosion power follows the same 6× intelligence curve as tank density.
     </div>
   </>;
 }
