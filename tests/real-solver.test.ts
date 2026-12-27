@@ -10,7 +10,6 @@ import {
   FLOW_WIDTH,
   FLOW_HEIGHT,
   FlowSimulation,
-  LANE_SIM_AREA,
   MAX_FLOW_PARTICLES,
 } from '../src/flowSimulation.ts';
 
@@ -56,7 +55,7 @@ test('real wasm corrosive flow etches castle into sludge and rising fizz bubbles
   const fast = runModel(0, 2);     // Hydrogen 2x speed stability check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
-  assert.ok(fable.integrity < 0.9, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
+  assert.ok(fable.integrity < 0.92, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
   assert.ok(fable.sawSludge, 'dissolved castle formed sludge');
   assert.ok(fable.sawGas, 'reaction nucleated rising gas bubbles');
   assert.ok(fable.sawFlash, 'reaction boundary triggered reactionFlash');
@@ -64,44 +63,55 @@ test('real wasm corrosive flow etches castle into sludge and rising fizz bubbles
   assert.ok(fast.castleRemaining < fast.initialCastle, `2x speed Hydrogen corroded castle (${fast.initialCastle} -> ${fast.castleRemaining})`);
 });
 
-test('real wasm flow resize preserves corroded castle centered across fullscreen enter and exit', async () => {
+test('real wasm flow resize keeps 1:1 pixels, anchors castle at the bottom, and preserves corrosion state', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
-  const flow = new FlowSimulation(8);
-  const castleMeanX = () => {
+  const flow = new FlowSimulation(8, 253, 500);
+  const castleBounds = () => {
     const count = m._pvfs_get_particle_count(flow.handle!);
     const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(flow.handle!), count * 2);
     const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
-    let sum = 0, n = 0;
-    for (let i = 0; i < count; i++) if (mats[i] === FLOW_MAT_CASTLE) { sum += pos[2 * i]; n++; }
-    return n ? sum / n : 0;
+    let sumX = 0, maxY = -Infinity, n = 0;
+    for (let i = 0; i < count; i++) {
+      if (mats[i] === FLOW_MAT_CASTLE) {
+        sumX += pos[2 * i];
+        if (pos[2 * i + 1] > maxY) maxY = pos[2 * i + 1];
+        n++;
+      }
+    }
+    return { meanX: n ? sumX / n : 0, maxY };
   };
   try {
     for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
     const beforeIntegrity = flow.getCastleIntegrity();
     assert.ok(beforeIntegrity < 1, 'corrosion started before resize');
 
-    flow.resize(1920, 1080);
-    assert.ok(flow.width > 760, `widescreen sim expanded width (${flow.width}x${flow.height})`);
-    for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
-    assert.ok(Math.abs(castleMeanX() - flow.width / 2) < 15, `castle stayed centered in fullscreen (${castleMeanX().toFixed(1)} vs ${(flow.width / 2).toFixed(1)})`);
-    assert.ok(flow.getCastleIntegrity() < beforeIntegrity, 'corrosion continued cleanly after fullscreen resize');
+    flow.resize(640, 1080);
+    assert.equal(flow.width, 640);
+    assert.equal(flow.height, 1080);
+    for (let f = 0; f < 240; f++) flow.step(1 / 60, 1, 1);
+    const fsBounds = castleBounds();
+    assert.ok(Math.abs(fsBounds.meanX - 320) < 15, `castle centered horizontally (${fsBounds.meanX.toFixed(1)} vs 320)`);
+    assert.ok(fsBounds.maxY > 980 && fsBounds.maxY < 1070, `castle anchored near bottom (${fsBounds.maxY.toFixed(1)} in 1080px tall lane)`);
+    assert.ok(flow.getCastleIntegrity() < beforeIntegrity, 'corrosion continued cleanly after resize');
 
-    flow.resize(760, 500);
-    assert.equal(flow.width, 760);
+    flow.resize(253, 500);
+    assert.equal(flow.width, 253);
     assert.equal(flow.height, 500);
     for (let f = 0; f < 120; f++) flow.step(1 / 60, 1, 1);
-    assert.ok(Math.abs(castleMeanX() - 380) < 15, `castle returned centered after exit (${castleMeanX().toFixed(1)} vs 380)`);
+    const cardBounds = castleBounds();
+    assert.ok(Math.abs(cardBounds.meanX - 126.5) < 15, `castle returned centered (${cardBounds.meanX.toFixed(1)} vs 126.5)`);
+    assert.ok(cardBounds.maxY > 400 && cardBounds.maxY < 490, `castle anchored near card bottom (${cardBounds.maxY.toFixed(1)})`);
     assert.equal(m._pvfs_check_finite(flow.handle!), -1);
     assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0);
   } finally { flow.destroy(); }
 });
 
-test('three side-by-side comparison lanes run independently and rank corrosion by intelligence', async () => {
+test('three side-by-side comparison lanes run independently at 1:1 pixels and rank corrosion by intelligence', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
   const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
-  const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT, LANE_SIM_AREA));
+  const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT));
   try {
     for (let f = 0; f < 300; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1, 1);

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, Switch } from '@mantine/core';
 import GUI from 'lil-gui';
+import { useQueryState } from 'nuqs';
 import { MODELS, PROVIDERS, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
+import { creamRisesParser, modeParser } from './searchParams';
 
 const MODEL_LEGEND = [...MODELS]
   .sort((a, b) => b.tokensPerDollar - a.tokensPerDollar)
@@ -12,11 +14,11 @@ const MODEL_LEGEND = [...MODELS]
 import { ContinuousFlow } from './ContinuousFlow';
 
 export function App() {
-  const [mode, setMode] = useState<'tank' | 'flow'>('tank');
+  const [mode, setMode] = useQueryState('mode', modeParser);
   return <>
     <nav class="mode-picker" aria-label="Visualization mode">
-      <Button size="xs" variant={mode === 'tank' ? 'filled' : 'default'} aria-pressed={mode === 'tank'} onClick={() => setMode('tank')}>Tank</Button>
-      <Button size="xs" variant={mode === 'flow' ? 'filled' : 'default'} aria-pressed={mode === 'flow'} onClick={() => setMode('flow')}>Continuous flow</Button>
+      <Button size="xs" variant={mode === 'tank' ? 'filled' : 'default'} aria-pressed={mode === 'tank'} onClick={() => void setMode('tank')}>Tank</Button>
+      <Button size="xs" variant={mode === 'flow' ? 'filled' : 'default'} aria-pressed={mode === 'flow'} onClick={() => void setMode('flow')}>Continuous flow</Button>
     </nav>
     {mode === 'tank' ? <TankApp /> : <main><div class="card"><ContinuousFlow /></div></main>}
   </>;
@@ -28,7 +30,7 @@ function TankApp() {
   const guiRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const tankRef = useRef<FluidTank | null>(null);
-  const [creamRises, setCreamRises] = useState(false);
+  const [creamRises, setCreamRises] = useQueryState('cream', creamRisesParser);
   const [running, setRunning] = useState(
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -41,7 +43,7 @@ function TankApp() {
 
   useLayoutEffect(() => {
     if (!canvasRef.current) return;
-    const tank = new FluidTank(canvasRef.current, setStats);
+    const tank = new FluidTank(canvasRef.current, setStats, creamRises);
     tankRef.current = tank;
     tank.start();
     return () => {
@@ -49,6 +51,10 @@ function TankApp() {
       tankRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    tankRef.current?.setCreamRises(creamRises);
+  }, [creamRises]);
 
   useEffect(() => {
     const onChange = () => {
@@ -76,7 +82,7 @@ function TankApp() {
       .add(params, 'creamRises')
       .name('Cream rises')
       .onChange((value: boolean) => {
-        setCreamRises(value);
+        void setCreamRises(value);
         tankRef.current?.setCreamRises(value);
         params.spent = 0;
         setSpent(0);
@@ -187,7 +193,7 @@ function TankApp() {
             label="Cream rises"
             checked={creamRises}
             onChange={(e: { currentTarget: HTMLInputElement }) => {
-              setCreamRises(e.currentTarget.checked);
+              void setCreamRises(e.currentTarget.checked);
               tankRef.current?.setCreamRises(e.currentTarget.checked);
               setSpent(0);
             }}

@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '@mantine/core';
 import GUI from 'lil-gui';
+import { useQueryState } from 'nuqs';
 import { MODELS } from './data';
 import {
-  DEFAULT_FLOW_MODELS,
   FLOW_HEIGHT,
   FLOW_LANES,
   FLOW_MAT_CASTLE,
@@ -13,9 +13,9 @@ import {
   FLOW_MAT_SPENT,
   FLOW_WIDTH,
   FlowSimulation,
-  LANE_SIM_AREA,
   modelCorrosionPower,
 } from './flowSimulation';
+import { flowModelsParser, flowRateParser, flowVelocityParser } from './searchParams';
 
 function parseHexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -93,9 +93,9 @@ export function ContinuousFlow() {
     buf: Uint32Array;
   } | null>(null);
 
-  const [models, setModels] = useState<[number, number, number]>([...DEFAULT_FLOW_MODELS]);
-  const [rate, setRate] = useState(1);
-  const [velocity, setVelocity] = useState(1);
+  const [models, setModels] = useQueryState('models', flowModelsParser);
+  const [rate, setRate] = useQueryState('rate', flowRateParser);
+  const [velocity, setVelocity] = useQueryState('velocity', flowVelocityParser);
   const [resetTick, setResetTick] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -103,7 +103,7 @@ export function ContinuousFlow() {
   values.current = { rate, velocity, running };
 
   const setLaneModel = (lane: number, value: number) => {
-    setModels((prev) => {
+    void setModels((prev) => {
       const next: [number, number, number] = [...prev];
       next[lane] = value;
       return next;
@@ -165,8 +165,8 @@ export function ContinuousFlow() {
     gui.add(params, 'model0', modelOptions).name('Model 1').onChange((value: number) => setLaneModel(0, value));
     gui.add(params, 'model1', modelOptions).name('Model 2').onChange((value: number) => setLaneModel(1, value));
     gui.add(params, 'model2', modelOptions).name('Model 3').onChange((value: number) => setLaneModel(2, value));
-    gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => setRate(value));
-    gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => setVelocity(value));
+    gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => void setRate(value));
+    gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
     gui.add(params, 'Reset castles');
     gui.add(params, 'Exit full screen');
@@ -223,17 +223,11 @@ export function ContinuousFlow() {
         const xStart = Math.floor((lane * bufW) / FLOW_LANES);
         const xEnd = Math.floor(((lane + 1) * bufW) / FLOW_LANES);
         const laneW = xEnd - xStart;
-        const sx = laneW / simulation.width;
-        const sy = bufH / simulation.height;
-        const scale = Math.min(sx, sy);
-        const castleLo = Math.max(2, Math.round(2.4 * scale));
-        const castleHi = Math.max(1, Math.round(2.0 * scale));
-        const fluidHalf = Math.max(1, Math.round(1.35 * scale));
-        const gasLo = Math.max(1, Math.round(1.1 * scale));
-        const gasHi = Math.max(0, Math.round(0.7 * scale));
+        // 1:1 screen pixels centered in the lane (no stretching).
+        const offsetX = xStart + Math.floor((laneW - simulation.width) / 2);
         const pal = palettes[lane];
 
-        // Pass 1: castle solids
+        // Pass 1: castle solids (crisp 4x4 stone blocks)
         for (let i = 0; i < count; i++) {
           if (mats[i] !== FLOW_MAT_CASTLE) continue;
           const c = Math.max(0, Math.min(1, charges[i]));
@@ -246,19 +240,19 @@ export function ContinuousFlow() {
             g = mixChannel(g, 248, f * 0.72);
             b = mixChannel(b, 186, f * 0.72);
           }
-          paintBlock(buf, bufW, bufH, xStart, xEnd, xStart + ((pos[2 * i] * sx) | 0), (pos[2 * i + 1] * sy) | 0, castleLo, castleHi, packAbgr(r, g, b, 255));
+          paintBlock(buf, bufW, bufH, xStart, xEnd, offsetX + (pos[2 * i] | 0), pos[2 * i + 1] | 0, 2, 1, packAbgr(r, g, b, 255));
         }
 
-        // Pass 2: active fluid, neutralized spent fluid, and heavy sludge
+        // Pass 2: active fluid, neutralized spent fluid, and heavy sludge (3x3 drops)
         for (let i = 0; i < count; i++) {
           const m = mats[i];
           if (m === FLOW_MAT_CASTLE || m === FLOW_MAT_GAS) continue;
-          const x = xStart + ((pos[2 * i] * sx) | 0);
-          const y = (pos[2 * i + 1] * sy) | 0;
+          const x = offsetX + (pos[2 * i] | 0);
+          const y = pos[2 * i + 1] | 0;
           if (m === FLOW_MAT_SLUDGE) {
-            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, fluidHalf, fluidHalf, sludgePx);
+            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, 1, 1, sludgePx);
           } else if (m === FLOW_MAT_SPENT) {
-            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, fluidHalf, fluidHalf, pal.spentPx);
+            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, 1, 1, pal.spentPx);
           } else if (m === FLOW_MAT_FLUID) {
             const c = Math.max(0, Math.min(1, charges[i]));
             const f = flash[i] / 255;
@@ -270,25 +264,25 @@ export function ContinuousFlow() {
               g = mixChannel(g, 252, f * 0.65);
               b = mixChannel(b, 195, f * 0.65);
             }
-            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, fluidHalf, fluidHalf, packAbgr(r, g, b, 245));
+            paintBlock(buf, bufW, bufH, xStart, xEnd, x, y, 1, 1, packAbgr(r, g, b, 245));
           }
         }
 
-        // Pass 3: buoyant fizz gas bubbles on top
+        // Pass 3: buoyant fizz gas bubbles on top (2x2)
         for (let i = 0; i < count; i++) {
           if (mats[i] !== FLOW_MAT_GAS) continue;
           const c = Math.max(0, Math.min(1, charges[i]));
           const r = mixChannel(180, 238, c);
           const g = mixChannel(215, 255, c);
           const b = mixChannel(195, 232, c);
-          paintBlock(buf, bufW, bufH, xStart, xEnd, xStart + ((pos[2 * i] * sx) | 0), (pos[2 * i + 1] * sy) | 0, gasLo, gasHi, packAbgr(r, g, b, Math.round(130 + 115 * c)));
+          paintBlock(buf, bufW, bufH, xStart, xEnd, offsetX + (pos[2 * i] | 0), pos[2 * i + 1] | 0, 1, 0, packAbgr(r, g, b, Math.round(130 + 115 * c)));
         }
       }
 
       ctx.putImageData(img, 0, 0);
 
       // Lane dividers and per-lane headers
-      const fontSize = Math.max(11, Math.min(16, Math.round(bufW / 62)));
+      const fontSize = Math.max(11, Math.min(15, Math.round(bufW / 68)));
       ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -320,7 +314,7 @@ export function ContinuousFlow() {
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / FLOW_LANES);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, LANE_SIM_AREA));
+      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };
@@ -351,8 +345,8 @@ export function ContinuousFlow() {
             </select>
           </label>
         ))}
-        <label>Relative flow rate: {rate.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={rate} onInput={(e) => setRate(Number(e.currentTarget.value))} /></label>
-        <label>Inlet velocity: {velocity.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={velocity} onInput={(e) => setVelocity(Number(e.currentTarget.value))} /></label>
+        <label>Relative flow rate: {rate.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={rate} onInput={(e) => void setRate(Number(e.currentTarget.value))} /></label>
+        <label>Inlet velocity: {velocity.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={velocity} onInput={(e) => void setVelocity(Number(e.currentTarget.value))} /></label>
         <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>Reset</Button>
         <Button variant="default" size="xs" onClick={() => setRunning(!running)}>{running ? 'Pause' : 'Play'}</Button>
         <Button variant="default" size="xs" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void wrap.current?.requestFullscreen(); }}>{fullscreen ? 'Exit full screen' : 'Full screen'}</Button>
