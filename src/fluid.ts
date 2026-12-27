@@ -48,6 +48,7 @@ export class FluidTank {
   private height = TANK_HEIGHT;
   private pours: Pour[] = [];
   private running: boolean;
+  private visible = true;
   private creamRises = false;
   private substeps = 2;
   private pointer: PointerState | null = null;
@@ -116,6 +117,11 @@ export class FluidTank {
 
   setRunning(running: boolean): void {
     this.running = running;
+  }
+
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    if (!visible) this.lastFrame = 0;
   }
 
   reset(): void {
@@ -220,6 +226,11 @@ export class FluidTank {
   }
 
   private loop = (now: number): void => {
+    if (!this.visible) {
+      this.lastFrame = 0;
+      this.raf = requestAnimationFrame(this.loop);
+      return;
+    }
     let dtSeconds = 1 / 60;
     if (this.lastFrame) {
       const dt = now - this.lastFrame;

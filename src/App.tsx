@@ -1,30 +1,347 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Button, Switch } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Code,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
 import { MODELS, PROVIDERS, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
+import {
+  OBSTACLE_MATERIALS,
+  QUOTA_CYCLE_SECONDS,
+  modelCorrosionPower,
+  modelQuota,
+} from './flowSimulation';
 import { creamRisesParser, modeParser } from './searchParams';
-
-const MODEL_LEGEND = [...MODELS]
-  .sort((a, b) => b.tokensPerDollar - a.tokensPerDollar)
-  .map((d) => `${d.name} ${d.tokensPerDollar.toFixed(1)}M·${d.intelligence}`)
-  .join(', ');
-
 import { ContinuousFlow } from './ContinuousFlow';
 
+const SORTED_MODELS = [...MODELS].sort((a, b) => b.tokensPerDollar - a.tokensPerDollar);
+
 export function App() {
-  const [mode, setMode] = useQueryState('mode', modeParser);
-  return <>
-    <nav class="mode-picker" aria-label="Visualization mode">
-      <Button size="xs" variant={mode === 'tank' ? 'filled' : 'default'} aria-pressed={mode === 'tank'} onClick={() => void setMode('tank')}>Tank</Button>
-      <Button size="xs" variant={mode === 'flow' ? 'filled' : 'default'} aria-pressed={mode === 'flow'} onClick={() => void setMode('flow')}>Continuous flow</Button>
-    </nav>
-    {mode === 'tank' ? <TankApp /> : <main><div class="card"><ContinuousFlow /></div></main>}
-  </>;
+  const [mode] = useQueryState('mode', modeParser);
+
+  // Keep old ?mode=flow deep links working by scrolling to Experiment II on load.
+  useEffect(() => {
+    if (mode === 'flow') {
+      document.getElementById('quotas')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [mode]);
+
+  return (
+    <Container size={860} py="xl" px="md" className="article-shell">
+      <Stack gap="xl">
+        <header class="article-header">
+          <Group gap="xs" mb="sm" wrap="wrap">
+            <Badge variant="light" color="blue" size="sm">Interactive Note</Badge>
+            <Badge variant="light" color="gray" size="sm">December 2026 Dataset</Badge>
+            <Badge variant="light" color="gray" size="sm">pvfs2d · WebAssembly</Badge>
+          </Group>
+          <Title order={1} className="article-title">
+            Fluids, Quotas, and Castle Bones: What $10 of AI Actually Buys
+          </Title>
+          <Text size="md" c="dimmed" mt="sm" className="article-dek">
+            API pricing tables flatten AI plans into dollars per million tokens, hiding two
+            structural realities: how much raw volume a flat subscription actually buys per fee
+            dollar, and what happens when high-intelligence models hit a rolling quota wall.
+            Below are two live particle-fluid experiments built on the same December 2026 quota
+            measurements—first a static density column, then a side-by-side quota and corrosion rig.
+          </Text>
+          <Group gap="sm" mt="md" wrap="wrap" className="article-toc">
+            <Anchor href="#tank" size="sm" fw={500}>I. Stratification tank</Anchor>
+            <Text size="sm" c="dimmed">·</Text>
+            <Anchor href="#quotas" size="sm" fw={500}>II. Quotas &amp; castle bones</Anchor>
+            <Text size="sm" c="dimmed">·</Text>
+            <Anchor href="#methodology" size="sm" fw={500}>III. Methodology &amp; data</Anchor>
+            <Text size="sm" c="dimmed">·</Text>
+            <Anchor href="#results" size="sm" fw={500}>IV. Takeaways</Anchor>
+          </Group>
+        </header>
+
+        <Divider />
+
+        <section id="tank" class="article-section">
+          <Stack gap="md">
+            <div>
+              <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
+                Experiment I · Static Volume &amp; Stratification
+              </Text>
+              <Title order={2}>Pouring $10 of Inference into One Tank</Title>
+            </div>
+
+            <Text className="prose">
+              Suppose you put <strong>$1 of each of ten models</strong> into the same glass tank:
+              $3 of Google (<Code>Ultra 20x</Code>), $3 of OpenAI (<Code>ChatGPT Plus</Code>),
+              $3 of Anthropic (<Code>Claude Pro</Code> and <Code>Ultra</Code>), and $1 of
+              pay-as-you-go DeepSeek (<Code>compute.cheap</Code>). Each model&apos;s particle count
+              is proportional to its hypothetical exclusive-use tokens per fee dollar on a 3:1
+              uncached input/output ruler.
+            </Text>
+
+            <Text className="prose">
+              Particle mass—and therefore buoyancy—rises exponentially with{' '}
+              <strong>Artificial Analysis Intelligence Index v5.1</strong> across a 6× span
+              (<Code>0.25 × 6^((intel − 38) / 24)</Code>). Smarter models are denser and settle
+              into thin, heavy strata along the floor; cheaper, faster models float on top. Drag
+              through the tank to stir the column and watch gravity re-sort it, or flip{' '}
+              <strong>Cream rises</strong> to invert density. Enter full screen to pour additional
+              $1 batches from model spigots whose nozzle widths scale inversely with raw API price.
+            </Text>
+
+            <TankExperiment />
+
+            <Text size="sm" c="dimmed" className="prose-caption">
+              <strong>Observation:</strong> Notice how thin the highest-intelligence bottom strata
+              are. Claude Fable (Intel 62, 1.34M tok/$) and GPT-6.3 Astra (Intel 61, 1.86M tok/$)
+              form razor-thin sediment layers beneath vast reservoirs of Hydrogen (15.8M tok/$) and
+              Terra (14.8M tok/$). Meanwhile, DeepSeek&apos;s bargain API price ($0.1641/1M) gives
+              it the widest fullscreen spigot—yet without a subscription multiplier, its $1 buys
+              6.09M tokens, less than half of Hydrogen&apos;s subsidized volume.
+            </Text>
+          </Stack>
+        </section>
+
+        <Divider />
+
+        <section id="quotas" class="article-section">
+          <Stack gap="md">
+            <div>
+              <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
+                Experiment II · Dynamic Flow, Cooldowns &amp; Structural Resistance
+              </Text>
+              <Title order={2}>Usage Quotas and Composite Castle Bones</Title>
+            </div>
+
+            <Text className="prose">
+              A static tank shows how much fluid you own, not how it behaves under real workload
+              throttling. Flat-rate subscriptions do not pour smoothly forever: they let you burst
+              at peak throughput until you exhaust a rolling quota window, then shut the nozzle
+              until cooldown expires. Pay-as-you-go APIs behave the opposite way—no cooldown wall,
+              just a steady stream paced by your spend.
+            </Text>
+
+            <Text className="prose">
+              To watch volume, cooldowns, and capability interact in real time, the rig below pits
+              three models side-by-side over identical <strong>composite castles</strong> made of
+              three locked, spring-welded obstacle materials in <Code>pvfs2d</Code>: soft{' '}
+              <strong>sandstone</strong> battlements and cladding (<Code>2.6× wear</Code>),
+              medium <strong>cut stone</strong> keep walls (<Code>1.0× wear</Code>), and an internal
+              skeleton of hard <strong>iron-granite bones</strong> (<Code>0.08× wear</Code>—central
+              spire spine, window frame, rampart tie-beam, buttress ribs, doorway piers, and
+              bedrock plinth).
+            </Text>
+
+            <Text className="prose">
+              Each fluid&apos;s chemical corrosion power rises exponentially with intelligence on
+              the exact same 6× curve (<Code>0.35 × 6^((intel − 38) / 24)</Code>): every drop of
+              Fable (<Code>2.10×</Code>) carries six times the bite of DeepSeek (<Code>0.35×</Code>).
+              Yet under a 10-second equal-dollar quota window, Fable&apos;s 50% Ultra cap runs dry
+              in <strong>0.67 seconds</strong>—leaving it idle in cooldown for 9.33 seconds while
+              Hydrogen pours for 7.91 seconds and DeepSeek never stops.
+            </Text>
+
+            <ContinuousFlow />
+
+            <Text size="sm" c="dimmed" className="prose-caption">
+              <strong>Observation:</strong> Watch the erosion stages across the default trio.
+              Fable&apos;s opening burst violently etches the spire and immediately triggers its
+              cooldown lock. While Fable recharges, DeepSeek&apos;s uncapped stream strips the soft
+              sandstone cladding and Hydrogen&apos;s massive quota washes away the cut-stone bays,
+              exposing the darker iron-granite bones underneath. Try the{' '}
+              <em>Frontier sprint</em> preset or go full screen (1:1 screen pixels, castles anchored
+              at the bottom) to watch high-potency bursts gnaw directly into the exposed skeleton.
+            </Text>
+          </Stack>
+        </section>
+
+        <Divider />
+
+        <section id="methodology" class="article-section">
+          <Stack gap="md">
+            <div>
+              <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
+                Section III · Data, Solver &amp; Parameters
+              </Text>
+              <Title order={2}>Methodology &amp; Model Table</Title>
+            </div>
+
+            <Text className="prose">
+              Token volumes come from <Code>treemap_deepseek.csv</Code> (Wokey median quota
+              measurements, December 2026), normalized to exclusive-use millions of tokens per fee
+              dollar on a 3:1 uncached input/output ruler using the best consumer plan per model,
+              paired with Artificial Analysis Intelligence Index v5.1 scores.
+            </Text>
+
+            <Text className="prose">
+              Both experiments run in-browser on{' '}
+              <Anchor href="https://github.com/gavmor/liquid-layers-wasm" target="_blank" rel="noreferrer">
+                gavmor/liquid-layers-wasm
+              </Anchor>
+              , our fork of Grant Kot&apos;s particle-based <Code>pvfs2d</Code> solver extended
+              with Clavet viscoelastic springs, per-particle chemical charge, stoichiometric acid
+              neutralization (so acid spends itself against hard bones instead of dissolving
+              infinitely), heavy sludge phase transitions, and buoyant fizz gas that pops at the
+              free surface. Off-screen simulations automatically idle via{' '}
+              <Code>IntersectionObserver</Code> so scrolling between experiments never runs both
+              WASM loops simultaneously.
+            </Text>
+
+            <Paper withBorder radius="md" p="xs">
+              <Table.ScrollContainer minWidth={640}>
+                <Table striped highlightOnHover horizontalSpacing="sm" verticalSpacing="xs">
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Model</Table.Th>
+                      <Table.Th>Plan</Table.Th>
+                      <Table.Th ta="right">API $/1M</Table.Th>
+                      <Table.Th ta="right">M tok/$</Table.Th>
+                      <Table.Th ta="right">Intel v5.1</Table.Th>
+                      <Table.Th ta="right">Corrosion</Table.Th>
+                      <Table.Th ta="right">{QUOTA_CYCLE_SECONDS}s Window</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {SORTED_MODELS.map((m) => {
+                      const pwr = modelCorrosionPower(m.intelligence);
+                      const q = modelQuota(m);
+                      return (
+                        <Table.Tr key={m.name}>
+                          <Table.Td>
+                            <Group gap={8} wrap="nowrap">
+                              <span class="swatch-dot" style={{ background: m.color }} />
+                              <div>
+                                <Text size="sm" fw={600} lh={1.2}>{m.name}</Text>
+                                <Text size="xs" c="dimmed" lh={1.2}>{m.provider}</Text>
+                              </div>
+                            </Group>
+                          </Table.Td>
+                          <Table.Td>
+                            <Text size="xs">{m.plan}</Text>
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            ${m.blendedPrice < 1 ? m.blendedPrice.toFixed(4) : m.blendedPrice.toFixed(2)}
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            {m.tokensPerDollar.toFixed(2)}
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            {m.intelligence}
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            {pwr.toFixed(2)}×
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            {q.payAsYouGo
+                              ? 'Steady · 0s off'
+                              : `${q.burstDuration.toFixed(1)}s on · ${q.cooldownDuration.toFixed(1)}s off`}
+                          </Table.Td>
+                        </Table.Tr>
+                      );
+                    })}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            </Paper>
+
+            <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
+              <Text size="xs" lh={1.6}>
+                Claude Fable is capped at half of Claude Ultra&apos;s weekly pool; GPT-6.3 Astra
+                reflects pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
+                unmeasured). Volumes represent summed exclusive-use maxima—models sharing one
+                subscription pool cannot all realize their maxima simultaneously. The 6×
+                intelligence-to-density/corrosion mapping, three-tier castle hardness (
+                {OBSTACLE_MATERIALS.map((m) => `${m.label.toLowerCase()} ${m.wearMultiplier}×`).join(', ')}
+                ), and 10-second quota cycle are illustrative physical models designed to build
+                intuition, not measured task benchmarks.
+              </Text>
+            </Alert>
+          </Stack>
+        </section>
+
+        <Divider />
+
+        <section id="results" class="article-section">
+          <Stack gap="md">
+            <div>
+              <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
+                Section IV · Qualitative Results
+              </Text>
+              <Title order={2}>Three Takeaways from Watching the Fluids</Title>
+            </div>
+
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+              <Paper withBorder radius="md" p="md">
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>01 · Volume vs. Caps</Text>
+                <Title order={4} mb="xs">Abundant mid-tier quota dominates soft work</Title>
+                <Text size="sm" c="dimmed" lh={1.55}>
+                  Over a full window, Hydrogen (79% duty cycle) and Terra (74%) strip far more
+                  sandstone cladding and cut stone than Fable (7% duty cycle). When work is
+                  volume-bound rather than hardness-bound, cooldown lockouts dominate total output.
+                </Text>
+              </Paper>
+
+              <Paper withBorder radius="md" p="md">
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>02 · Uptime vs. Bite</Text>
+                <Title order={4} mb="xs">Pay-as-you-go never stalls, but deflects off bones</Title>
+                <Text size="sm" c="dimmed" lh={1.55}>
+                  DeepSeek&apos;s uncapped stream quietly overtakes capped frontier bursts on soft
+                  cladding simply by never entering cooldown—yet its 0.35× potency neutralizes
+                  rapidly once it hits the 0.08×-wear iron-granite skeleton.
+                </Text>
+              </Paper>
+
+              <Paper withBorder radius="md" p="md">
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>03 · Portfolio Routing</Text>
+                <Title order={4} mb="xs">Reserve scarce frontier bursts for structural bones</Title>
+                <Text size="sm" c="dimmed" lh={1.55}>
+                  Wasting a 0.67-second frontier burst on soft sandstone buys very little that a
+                  workhorse tier could not already strip. The physical analogy points toward
+                  routing cheap volume at cladding and saving high-potency quota for load-bearing
+                  bones.
+                </Text>
+              </Paper>
+            </SimpleGrid>
+          </Stack>
+        </section>
+
+        <Divider />
+
+        <footer class="article-footer">
+          <Text size="xs" c="dimmed" lh={1.6}>
+            Fluid solver:{' '}
+            <Anchor href="https://github.com/gavmor/liquid-layers-wasm" target="_blank" rel="noreferrer">
+              gavmor/liquid-layers-wasm
+            </Anchor>{' '}
+            (fork of{' '}
+            <Anchor href="https://github.com/kotsoft/liquid-layers-wasm" target="_blank" rel="noreferrer">
+              kotsoft/liquid-layers-wasm
+            </Anchor>
+            , pvfs2d, MIT, by Grant Kot), compiled to WebAssembly. Source &amp; data:{' '}
+            <Anchor href="https://github.com/gavmor/ai-subscription-fluid" target="_blank" rel="noreferrer">
+              github.com/gavmor/ai-subscription-fluid
+            </Anchor>
+            .
+          </Text>
+        </footer>
+      </Stack>
+    </Container>
+  );
 }
 
-function TankApp() {
+function TankExperiment() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const guiRef = useRef<HTMLDivElement>(null);
@@ -35,7 +352,7 @@ function TankApp() {
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const [stats, setStats] = useState<FrameStats | null>(null);
-  // Extra dollars poured via spigots, beyond the initial $1 per model.
+  // Extra dollars poured via fullscreen spigots, beyond the initial $1 per model.
   const [spent, setSpent] = useState(0);
   const [lastPour, setLastPour] = useState<number | null>(null);
   const dollars = MODELS.length + spent;
@@ -57,13 +374,31 @@ function TankApp() {
   }, [creamRises]);
 
   useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        const isFs = document.fullscreenElement === el;
+        tankRef.current?.setVisible((entry?.isIntersecting ?? true) || isFs);
+      },
+      { threshold: 0.05 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
     const onChange = () => {
-      const fs = document.fullscreenElement !== null;
+      const fs = document.fullscreenElement === wrapRef.current;
       setFullscreen(fs);
       const tank = tankRef.current;
       if (!tank) return;
-      if (fs) tank.resize(window.innerWidth, window.innerHeight);
-      else tank.resize(TANK_WIDTH, TANK_HEIGHT);
+      if (fs) {
+        tank.setVisible(true);
+        tank.resize(window.innerWidth, window.innerHeight);
+      } else {
+        tank.resize(TANK_WIDTH, TANK_HEIGHT);
+      }
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
@@ -120,8 +455,6 @@ function TankApp() {
           },
         };
         const controller = folder.add(actions, label);
-        // Show the brush size, don't say it: a disc in the provider
-        // colour whose diameter tracks the nozzle radius.
         const button = controller.domElement.querySelector('button');
         if (button) {
           const d = Math.max(4, Math.min(30, spigotRadius(model) * 0.3));
@@ -145,7 +478,7 @@ function TankApp() {
   }, [fullscreen]);
 
   useEffect(() => {
-    document.title = headline;
+    document.title = `Fluids, Quotas & Castle Bones — ${headline}`;
   }, [headline]);
 
   const toggleFullscreen = () => {
@@ -154,111 +487,101 @@ function TankApp() {
   };
 
   return (
-    <main>
-      <div class="card">
-        <div class="title">{headline}</div>
-        <div class="subtitle">
-          $1 of each of ten models to start — $3 Google, $3 OpenAI,
-          $3 Anthropic, $1 compute.cheap. Particle count = tokens per $1.{' '}
-          {creamRises
-            ? 'Density inverted: smarter models are lighter, so the cream rises and DeepSeek sinks.'
-            : 'Density = intelligence, so smarter models sink and DeepSeek floats.'}{' '}
-          Drag to stir.
-        </div>
-        <div class="tank-wrap" ref={wrapRef}>
-          <canvas ref={canvasRef} width={TANK_WIDTH} height={TANK_HEIGHT} />
-          {fullscreen && <div class="fs-title">{headline}</div>}
-          {fullscreen && lastPour !== null && (
-            <div class="corner-nozzle" aria-hidden="true">
-              <div
-                class="spigot-disc"
-                style={{
-                  width: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
-                  height: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
-                  background: MODELS[lastPour].color,
+    <Paper withBorder radius="md" p="sm" className="experiment-card">
+      <div class="tank-wrap" ref={wrapRef}>
+        <canvas
+          ref={canvasRef}
+          width={TANK_WIDTH}
+          height={TANK_HEIGHT}
+          aria-label="Immiscible fluid tank showing $10 of AI inference stratified by intelligence"
+        />
+        {fullscreen && <div class="fs-title">{headline}</div>}
+        {fullscreen && lastPour !== null && (
+          <div class="corner-nozzle" aria-hidden="true">
+            <div
+              class="spigot-disc"
+              style={{
+                width: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
+                height: `${Math.max(4, Math.min(24, 2 * spigotRadius(MODELS[lastPour]) * 0.18))}px`,
+                background: MODELS[lastPour].color,
+              }}
+            />
+            <div class="spigot-name">{MODELS[lastPour].name}</div>
+          </div>
+        )}
+        <div class="gui-host" ref={guiRef} />
+
+        <Paper withBorder radius="sm" p="sm" mt="sm" className="control-panel controls">
+          <Stack gap="xs" w="100%">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap">
+                <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                  Tank Controls
+                </Text>
+                <Badge size="xs" variant="light" color="blue">
+                  ${dollars} in tank
+                </Badge>
+                {stats && (
+                  <Text size="xs" c="dimmed" className="num-cell">
+                    {stats.fps} fps · {stats.substeps} {stats.substeps > 1 ? 'steps' : 'step'} · {stats.simMs.toFixed(1)} ms
+                  </Text>
+                )}
+              </Group>
+              <Group gap="sm" wrap="wrap">
+                {PROVIDERS.map((p) => (
+                  <Group key={p.name} gap={5} wrap="nowrap">
+                    <span class="swatch-square" style={{ background: p.color }} />
+                    <Text size="xs" c="dimmed">{p.name}</Text>
+                  </Group>
+                ))}
+              </Group>
+            </Group>
+
+            <Divider />
+
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Switch
+                size="xs"
+                label="Cream rises (invert buoyancy: smarter models float)"
+                checked={creamRises}
+                onChange={(e: { currentTarget: HTMLInputElement }) => {
+                  void setCreamRises(e.currentTarget.checked);
+                  tankRef.current?.setCreamRises(e.currentTarget.checked);
+                  setSpent(0);
                 }}
               />
-              <div class="spigot-name">{MODELS[lastPour].name}</div>
-            </div>
-          )}
-          <div class="gui-host" ref={guiRef} />
-          <div class="controls">
-          {PROVIDERS.map((p) => (
-            <span key={p.name}>
-              <span style={{ color: p.color }}>■</span> {p.name}
-            </span>
-          ))}
-          <span class="spacer" />
-          <Switch
-            label="Cream rises"
-            checked={creamRises}
-            onChange={(e: { currentTarget: HTMLInputElement }) => {
-              void setCreamRises(e.currentTarget.checked);
-              tankRef.current?.setCreamRises(e.currentTarget.checked);
-              setSpent(0);
-            }}
-          />
-          <Button variant="default" size="xs" onClick={() => tankRef.current?.stir()}>
-            Stir
-          </Button>
-          <Button
-            variant="default"
-            size="xs"
-            onClick={() => {
-              tankRef.current?.reset();
-              setSpent(0);
-            }}
-          >
-            Reset
-          </Button>
-          <Button
-            variant="default"
-            size="xs"
-            onClick={() => {
-              setRunning(!running);
-              tankRef.current?.setRunning(!running);
-            }}
-          >
-            {running ? 'Pause' : 'Play'}
-          </Button>
-          <Button variant="default" size="xs" onClick={toggleFullscreen}>
-            {fullscreen ? 'Exit full screen' : 'Full screen'}
-          </Button>
-          </div>
-        </div>
-        <div class="footnote">
-          Solver: kotsoft/liquid-layers-wasm (pvfs2d, MIT), compiled to WebAssembly.
-          Models: {MODEL_LEGEND} (tokens/$1 · intelligence).{' '}
-          {stats &&
-            `${stats.fps} fps · ${stats.substeps} ${stats.substeps > 1 ? 'steps' : 'step'}/frame · sim ${stats.simMs.toFixed(1)} ms.`}
-        </div>
+              <Group gap="xs" wrap="wrap">
+                <Button variant="default" size="xs" onClick={() => tankRef.current?.stir()}>
+                  Stir
+                </Button>
+                <Button
+                  variant="default"
+                  size="xs"
+                  onClick={() => {
+                    tankRef.current?.reset();
+                    setSpent(0);
+                  }}
+                >
+                  Reset
+                </Button>
+                <Button
+                  variant="default"
+                  size="xs"
+                  onClick={() => {
+                    setRunning(!running);
+                    tankRef.current?.setRunning(!running);
+                  }}
+                >
+                  {running ? 'Pause' : 'Play'}
+                </Button>
+                <Button variant="default" size="xs" onClick={toggleFullscreen}>
+                  {fullscreen ? 'Exit full screen' : 'Full screen'}
+                </Button>
+              </Group>
+            </Group>
+          </Stack>
+        </Paper>
       </div>
-      <footer>
-        <p>
-          Each model's fluid volume is its hypothetical exclusive-use tokens per fee dollar on a
-          3:1 uncached input/output ruler (best plan per model; Wokey median quota measurements,
-          December 2026; Claude Fable capped at half of Claude Ultra's weekly pool; GPT-6.3 Astra
-          on pre-3x-allowance plan averages; DeepSeek V4.1 Flash pay-as-you-go via compute.cheap at
-          1.0x, no subscription subsidy; Gemini Helium omitted, quota weight unmeasured). Density
-          rises exponentially with Artificial Analysis Intelligence Index v5.1 score, so smarter
-          models sink — or invert it with the Cream rises switch. Spigot width is API price
-          alone; volume per $1 is the subscription multiple divided by that price — DeepSeek's
-          nozzle is widest ($0.1641/M) but its multiple is 1.0x, so its $1 is 6.1M tokens,
-          while Hydrogen's narrower nozzle delivers 15.8M in the same 1.2 seconds every
-          $1 pour takes. Shares are of summed
-          exclusive-use maxima: models sharing one subscription pool cannot all realise their
-          maxima at once.
-        </p>
-        <p>
-          Fluid solver:{' '}
-          <a href="https://github.com/kotsoft/liquid-layers-wasm">kotsoft/liquid-layers-wasm</a>{' '}
-          (pvfs2d, MIT, by Grant Kot), compiled to WebAssembly. Source:{' '}
-          <a href="https://github.com/gavmor/ai-subscription-fluid">
-            github.com/gavmor/ai-subscription-fluid
-          </a>
-          .
-        </p>
-      </footer>
-    </main>
+    </Paper>
   );
 }
