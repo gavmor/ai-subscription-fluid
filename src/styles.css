@@ -74,7 +74,11 @@ body {
 }
 
 .control-panel {
-  background: var(--mantine-color-body);
+  background: var(--mantine-color-gray-0);
+}
+
+:root[data-mantine-color-scheme='dark'] .control-panel {
+  background: var(--mantine-color-dark-7);
 }
 
 .flow-wrap {
@@ -265,6 +269,48 @@ footer a {
 
 .gui-host .lil-gui {
   --width: min(320px, 72vw);
+  --background-color: #f8f9fa;
+  --text-color: #1f2328;
+  --title-background-color: #eceef1;
+  --title-text-color: #1f2328;
+  --widget-color: #e2e6eb;
+  --hover-color: #d5dbe2;
+  --focus-color: #c7d0da;
+  --number-color: #1c64d0;
+  --string-color: #26734d;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-mantine-color-scheme='dark'] .gui-host .lil-gui {
+  --background-color: #1f1f1f;
+  --text-color: #ebebeb;
+  --title-background-color: #111111;
+  --title-text-color: #ebebeb;
+  --widget-color: #424242;
+  --hover-color: #4f4f4f;
+  --focus-color: #595959;
+  --number-color: #2cc9ff;
+  --string-color: #a2db3c;
+  border-color: #383838;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mantine-color-scheme='light']) .gui-host .lil-gui {
+    --background-color: #1f1f1f;
+    --text-color: #ebebeb;
+    --title-background-color: #111111;
+    --title-text-color: #ebebeb;
+    --widget-color: #424242;
+    --hover-color: #4f4f4f;
+    --focus-color: #595959;
+    --number-color: #2cc9ff;
+    --string-color: #a2db3c;
+    border-color: #383838;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
 }
 
 .gui-host .lil-gui button {
