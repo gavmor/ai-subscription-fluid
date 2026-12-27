@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   Alert,
   Anchor,
@@ -37,9 +37,32 @@ import { creamRisesParser, modeParser } from './searchParams';
 import { ContinuousFlow } from './ContinuousFlow';
 
 const SORTED_MODELS = [...MODELS].sort((a, b) => b.tokensPerDollar - a.tokensPerDollar);
+const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
 export function App() {
   const [mode] = useQueryState('mode', modeParser);
+  const ratiosRef = useRef({ tank: 1, flow: 0 });
+  const [activeExperiment, setActiveExperiment] = useState<'tank' | 'flow' | null>('tank');
+
+  const syncActiveExperiment = useCallback(() => {
+    const { tank, flow } = ratiosRef.current;
+    const next: 'tank' | 'flow' | null = tank <= 0 && flow <= 0
+      ? null
+      : flow > tank
+        ? 'flow'
+        : 'tank';
+    setActiveExperiment((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const onTankRatio = useCallback((ratio: number) => {
+    ratiosRef.current.tank = ratio;
+    syncActiveExperiment();
+  }, [syncActiveExperiment]);
+
+  const onFlowRatio = useCallback((ratio: number) => {
+    ratiosRef.current.flow = ratio;
+    syncActiveExperiment();
+  }, [syncActiveExperiment]);
 
   // Keep old ?mode=flow deep links working by scrolling to Experiment II on load.
   useEffect(() => {
@@ -109,7 +132,10 @@ export function App() {
               or tilt your phone/tablet to steer gravity with the accelerometer.
             </Text>
 
-            <TankExperiment />
+            <TankExperiment
+              viewportActive={activeExperiment === 'tank'}
+              onVisibilityRatio={onTankRatio}
+            />
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> Notice how thin the highest-intelligence bottom strata
@@ -170,7 +196,10 @@ export function App() {
               three lanes for a controlled side-by-side comparison.
             </Text>
 
-            <ContinuousFlow />
+            <ContinuousFlow
+              viewportActive={activeExperiment === 'flow'}
+              onVisibilityRatio={onFlowRatio}
+            />
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> Try switching to the <em>Dependency tree (collapsing)</em>{' '}
@@ -386,7 +415,13 @@ function TankFullscreenAccelerometer({
   return null;
 }
 
-function TankExperiment() {
+function TankExperiment({
+  viewportActive,
+  onVisibilityRatio,
+}: {
+  viewportActive: boolean;
+  onVisibilityRatio: (ratio: number) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const guiRef = useRef<HTMLDivElement>(null);
@@ -425,18 +460,21 @@ function TankExperiment() {
   }, [creamRises]);
 
   useEffect(() => {
+    tankRef.current?.setVisible(viewportActive || fullscreen);
+  }, [viewportActive, fullscreen]);
+
+  useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
       ([entry]) => {
-        const isFs = document.fullscreenElement === el;
-        tankRef.current?.setVisible((entry?.isIntersecting ?? true) || isFs);
+        onVisibilityRatio(entry?.isIntersecting ? entry.intersectionRatio : 0);
       },
-      { threshold: 0.05 },
+      { threshold: OBSERVER_THRESHOLDS },
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [onVisibilityRatio]);
 
   useEffect(() => {
     const onChange = () => {

@@ -42,12 +42,17 @@ test('composite castle spawns soft sandstone, cut stone, and hard iron-granite b
   }
   assert.equal(flow.initialCastleParticles, FLOW_OBSTACLE_RECTS.length * 10);
 
+  assert.equal(springMasks.length, 0, 'fully locked obstacles skip redundant spring networks');
+
+  // Load-bearing obstacles weld cross-material springs across sandstone, stone, and iron-granite.
+  const depTree = new FlowSimulation(0, undefined, undefined, 'deptree', 'native');
   assert.equal(springMasks.length, 1);
   assert.equal(springMasks[0][0], FLOW_SOLID_MASK);
+  depTree.destroy();
 
-  assert.equal(reactions.length, FLOW_SOLID_MATERIALS.length);
+  assert.equal(reactions.length, FLOW_SOLID_MATERIALS.length * 2);
   assert.ok(reactions.every(([attacker]) => attacker === FLOW_MAT_FLUID));
-  const rateByMat = new Map(reactions.map(([, target, rate]) => [target, rate]));
+  const rateByMat = new Map(reactions.slice(0, FLOW_SOLID_MATERIALS.length).map(([, target, rate]) => [target, rate]));
   const plasterRate = rateByMat.get(FLOW_MAT_PLASTER)!;
   const stoneRate = rateByMat.get(FLOW_MAT_STONE)!;
   const boneRate = rateByMat.get(FLOW_MAT_BONE)!;

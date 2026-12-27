@@ -216,11 +216,25 @@ function makePalette(modelIdx: number): LanePalette {
   };
 }
 
-export function ContinuousFlow() {
+export interface ContinuousFlowProps {
+  /** Coordinated viewport visibility flag so Experiment I and II never run simultaneously. */
+  viewportActive?: boolean;
+  /** Reports this experiment's visible intersection ratio [0, 1] to the page coordinator. */
+  onVisibilityRatio?: (ratio: number) => void;
+}
+
+const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
+
+export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: ContinuousFlowProps = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
   const simsRef = useRef<(FlowSimulation | null)[]>([null, null, null]);
+  const hudMetaRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const hudFillRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const hudStatusRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const ringRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const statsRef = useRef<HTMLSpanElement>(null);
   const surfaceRef = useRef<{
     width: number;
     height: number;
@@ -245,29 +259,47 @@ export function ContinuousFlow() {
   const [composition, setComposition] = useQueryState('composition', compositionParser);
   const [brush, setBrush] = useQueryState('brush', flowBrushParser);
   const [mirrorBrush, setMirrorBrush] = useState(true);
-  const [reticle, setReticle] = useState<BrushPointer | null>(null);
   const [rate, setRate] = useQueryState('rate', flowRateParser);
   const [velocity, setVelocity] = useQueryState('velocity', flowVelocityParser);
   const [resetTick, setResetTick] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [laneHuds, setLaneHuds] = useState<LaneHud[]>(() => initialLaneHuds(models));
   const inViewportRef = useRef(true);
-  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush });
-  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush };
+  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive });
+  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive };
+
+  const syncReticleDom = (ptr: BrushPointer) => {
+    const v = values.current;
+    for (let lane = 0; lane < FLOW_LANES; lane++) {
+      const el = ringRefs.current[lane];
+      if (!el) continue;
+      if (!ptr.active || (!v.mirrorBrush && ptr.lane !== lane)) {
+        el.style.display = 'none';
+        continue;
+      }
+      el.style.display = 'block';
+      el.className = `flow-brush-ring mode-${v.brush}${ptr.lane !== lane ? ' is-mirrored' : ''}`;
+      el.style.left = `${ptr.pctX.toFixed(2)}%`;
+      el.style.top = `${ptr.pctY.toFixed(2)}%`;
+      el.style.width = `${ptr.diamPctW.toFixed(2)}%`;
+      el.style.height = `${ptr.diamPctH.toFixed(2)}%`;
+    }
+  };
 
   useEffect(() => {
     const el = wrap.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
       ([entry]) => {
-        inViewportRef.current = entry?.isIntersecting ?? true;
+        const ratio = entry?.isIntersecting ? entry.intersectionRatio : 0;
+        inViewportRef.current = ratio > 0;
+        onVisibilityRatio?.(ratio);
       },
-      { threshold: 0.05 },
+      { threshold: OBSERVER_THRESHOLDS },
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [onVisibilityRatio]);
 
   const setLaneModel = (lane: number, value: number) => {
     void setModels((prev) => {
@@ -312,7 +344,7 @@ export function ContinuousFlow() {
       diamPctH: ((visualRadius * 2) / surface.height) * 100,
     };
     pointerRef.current = next;
-    setReticle(next);
+    syncReticleDom(next);
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -331,7 +363,7 @@ export function ContinuousFlow() {
     pointerRef.current.active = false;
     pointerRef.current.vx = 0;
     pointerRef.current.vy = 0;
-    setReticle(null);
+    syncReticleDom(pointerRef.current);
   };
 
   const resizeCanvas = (width: number, height: number) => {
@@ -421,11 +453,44 @@ export function ContinuousFlow() {
 
     const laneModels: readonly number[] = [m0, m1, m2];
     const palettes = laneModels.map(makePalette);
+    const lanePowers = laneModels.map((idx) => modelCorrosionPower(MODELS[idx].intelligence).toFixed(2));
+    const isLoadBearing = Boolean(OBSTACLE_BY_ID[obstacle]?.loadBearing);
     const sludgePx = packAbgr(78, 72, 54, 240);
     const closedNozzlePx = packAbgr(128, 128, 128, 115);
-    setLaneHuds(initialLaneHuds(laneModels));
+
+    const paintLaneHudDom = (lane: number, integrity: number, collapsed: number, quota: QuotaStatus) => {
+      const mod = MODELS[laneModels[lane]];
+      const isCooldown = quota.state === 'cooldown';
+      const accent = isCooldown ? '#d97706' : mod.color;
+      const metaEl = hudMetaRefs.current[lane];
+      if (metaEl) {
+        metaEl.textContent = isLoadBearing && collapsed > 0
+          ? `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
+          : `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}%`;
+      }
+      const fillEl = hudFillRefs.current[lane];
+      if (fillEl) {
+        fillEl.style.width = `${(quota.barFraction * 100).toFixed(1)}%`;
+        fillEl.style.background = accent;
+      }
+      const statusEl = hudStatusRefs.current[lane];
+      if (statusEl) {
+        statusEl.style.color = accent;
+        statusEl.textContent = quota.state === 'payg'
+          ? 'PAYG · NO CAP'
+          : quota.state === 'pouring'
+            ? `POURING · ${Math.round(quota.barFraction * 100)}%`
+            : `COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`;
+      }
+    };
+
+    const initialHuds = initialLaneHuds(laneModels);
+    for (let lane = 0; lane < FLOW_LANES; lane++) {
+      paintLaneHudDom(lane, initialHuds[lane].integrity, 0, initialHuds[lane].quota);
+    }
 
     let frame = 0, last = 0, lastHud = 0;
+    let fpsFrames = 0, fpsSince = 0, simMs = 0;
     let paintedOnce = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
@@ -436,9 +501,11 @@ export function ContinuousFlow() {
       const surface = surfaceRef.current;
       if (!surface) return;
       const v = values.current;
-      const activeInView = inViewportRef.current || v.fullscreen;
+      const activeInView = v.fullscreen || (inViewportRef.current && v.viewportActive);
       if (!activeInView && paintedOnce) {
         last = 0;
+        fpsFrames = 0;
+        fpsSince = 0;
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -450,8 +517,8 @@ export function ContinuousFlow() {
 
       const updateHud = !lastHud || now - lastHud >= 100;
       if (updateHud) lastHud = now;
-      const nextHuds: LaneHud[] | null = updateHud ? [] : null;
       const ptr = pointerRef.current;
+      const tSim0 = performance.now();
 
       for (let lane = 0; lane < FLOW_LANES; lane++) {
         const simulation = simulations[lane];
@@ -462,12 +529,13 @@ export function ContinuousFlow() {
           simulation.step(dt, v.rate, v.velocity);
         }
         const quota = simulation.getQuotaStatus();
-        if (nextHuds) {
-          nextHuds.push({
-            integrity: Math.round(simulation.getCastleIntegrity() * 100),
-            collapsed: Math.round(simulation.getCollapsedShare() * 100),
+        if (updateHud) {
+          paintLaneHudDom(
+            lane,
+            Math.round(simulation.getCastleIntegrity() * 100),
+            Math.round(simulation.getCollapsedShare() * 100),
             quota,
-          });
+          );
         }
 
         const sim = simulation.handle!;
@@ -550,6 +618,11 @@ export function ContinuousFlow() {
         }
       }
 
+      if (v.running && activeInView) {
+        const frameSimMs = performance.now() - tSim0;
+        simMs = simMs ? simMs * 0.9 + frameSimMs * 0.1 : frameSimMs;
+      }
+
       if (ptr.active) {
         ptr.vx *= 0.6;
         ptr.vy *= 0.6;
@@ -557,7 +630,17 @@ export function ContinuousFlow() {
 
       ctx.putImageData(img, 0, 0);
       paintedOnce = true;
-      if (nextHuds) setLaneHuds(nextHuds);
+
+      fpsFrames++;
+      if (!fpsSince) fpsSince = now;
+      if (now - fpsSince >= 500) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsSince));
+        if (statsRef.current) {
+          statsRef.current.textContent = `${fps} fps · ${simMs.toFixed(1)} ms sim`;
+        }
+        fpsFrames = 0;
+        fpsSince = now;
+      }
 
       frame = requestAnimationFrame(draw);
     };
@@ -610,40 +693,36 @@ export function ContinuousFlow() {
             {[0, 1, 2].map((lane) => {
               const mod = MODELS[models[lane]];
               const pwr = modelCorrosionPower(mod.intelligence);
-              const hud = laneHuds[lane] ?? initialLaneHuds(models)[lane];
-              const isCooldown = hud.quota.state === 'cooldown';
-              const accent = isCooldown ? '#d97706' : mod.color;
-              const statusText = hud.quota.state === 'payg'
-                ? 'PAYG · NO CAP'
-                : hud.quota.state === 'pouring'
-                  ? `POURING · ${Math.round(hud.quota.barFraction * 100)}%`
-                  : `COOLDOWN ${hud.quota.cooldownRemaining.toFixed(1)}s`;
-              const showRing = reticle !== null && (mirrorBrush || reticle.lane === lane);
-              const metaText = activeObstacle.loadBearing && hud.collapsed > 0
-                ? `intel ${mod.intelligence} · ${pwr.toFixed(2)}× · intact ${hud.integrity}% (${hud.collapsed}% fell)`
-                : `intel ${mod.intelligence} · ${pwr.toFixed(2)}× · intact ${hud.integrity}%`;
+              const init = initialLaneHuds(models)[lane];
+              const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · 100%';
               return (
                 <div class="flow-lane-hud" key={lane}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
-                  <div class="flow-lane-meta">{metaText}</div>
+                  <div
+                    class="flow-lane-meta"
+                    ref={(el) => { hudMetaRefs.current[lane] = el; }}
+                  >
+                    intel {mod.intelligence} · {pwr.toFixed(2)}× · intact 100%
+                  </div>
                   <div class="flow-quota-track">
                     <div
                       class="flow-quota-fill"
-                      style={{ width: `${(hud.quota.barFraction * 100).toFixed(1)}%`, background: accent }}
+                      ref={(el) => { hudFillRefs.current[lane] = el; }}
+                      style={{ width: '100%', background: mod.color }}
                     />
                   </div>
-                  <div class="flow-lane-status" style={{ color: accent }}>{statusText}</div>
-                  {showRing && reticle && (
-                    <div
-                      class={`flow-brush-ring mode-${brush}${reticle.lane !== lane ? ' is-mirrored' : ''}`}
-                      style={{
-                        left: `${reticle.pctX.toFixed(2)}%`,
-                        top: `${reticle.pctY.toFixed(2)}%`,
-                        width: `${reticle.diamPctW.toFixed(2)}%`,
-                        height: `${reticle.diamPctH.toFixed(2)}%`,
-                      }}
-                    />
-                  )}
+                  <div
+                    class="flow-lane-status"
+                    ref={(el) => { hudStatusRefs.current[lane] = el; }}
+                    style={{ color: mod.color }}
+                  >
+                    {statusText}
+                  </div>
+                  <div
+                    class={`flow-brush-ring mode-${brush}`}
+                    ref={(el) => { ringRefs.current[lane] = el; }}
+                    style={{ display: 'none' }}
+                  />
                 </div>
               );
             })}
@@ -654,9 +733,14 @@ export function ContinuousFlow() {
         <Paper withBorder radius="sm" p="sm" mt="sm" className="control-panel flow-controls">
           <Stack gap="sm">
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-              <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                Quota &amp; Corrosion Controls
-              </Text>
+              <Group gap="xs" align="center">
+                <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                  Quota &amp; Corrosion Controls
+                </Text>
+                <Badge size="xs" variant="light" color="gray" className="num-cell">
+                  <span ref={statsRef}>—</span>
+                </Badge>
+              </Group>
               <Group gap={6} wrap="wrap">
                 {LANE_PRESETS.map((preset) => {
                   const active = preset.models[0] === models[0]

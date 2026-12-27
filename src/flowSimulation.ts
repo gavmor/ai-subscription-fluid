@@ -235,7 +235,9 @@ export class FlowSimulation {
     }
     this.initialCastleParticles = castleParticles;
 
-    Module._pvfs_build_springs_mask?.(sim, FLOW_SOLID_MASK, springRadius);
+    if (preset.loadBearing) {
+      Module._pvfs_build_springs_mask?.(sim, FLOW_SOLID_MASK, springRadius);
+    }
     const baseRate = BASE_CORROSION_RATE * modelCorrosionPower(modelInfo.intelligence);
     for (const spec of OBSTACLE_MATERIALS) {
       Module._pvfs_set_reaction?.(
