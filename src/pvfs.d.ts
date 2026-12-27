@@ -62,6 +62,9 @@ interface PvfsModule {
   ): number;
   _pvfs_move_sim(sim: number, moveX: number, moveY: number): void;
   _pvfs_set_max_particles(sim: number, maxParticles: number): void;
+  _pvfs_set_sim_gravity(sim: number, x: number, y: number): void;
+  _pvfs_delete_particles(sim: number, centerX: number, centerY: number, radius: number): void;
+  _pvfs_collide_particles_rect(sim: number, minX: number, minY: number, maxX: number, maxY: number): void;
   _pvfs_update_sim_before_collisions(sim: number, dt: number): void;
   _pvfs_update_sim_after_collisions(sim: number, dt: number): void;
   _pvfs_drag_particles(

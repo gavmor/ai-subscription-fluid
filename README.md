@@ -15,8 +15,9 @@ Ten AI models rendered as immiscible fluids in a tank.
   resets the view being left, rather than running two animations at once.
   Continuous flow is an illustrative once-through comparison: the same
   adjustable relative rate and velocity apply to all samples, and grey
-  coupons mark identical control surfaces. Width is proportional to rate /
-  velocity and travel time to 1 / velocity. It is not a measured corrosion
+  coupons are identical collision obstacles. Solver particles are emitted
+  continuously, drained near the outlet, and capped at 6,000; the controls
+  adjust emission rate and inlet velocity. It is not a measured corrosion
   or throughput model; no corrosion is calculated.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
