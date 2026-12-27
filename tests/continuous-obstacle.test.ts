@@ -6,27 +6,31 @@ import {
   FLOW_MAT_PLASTER,
   FLOW_MAT_STONE,
   FLOW_OBSTACLE_RECTS,
+  FLOW_SOLID_MASK,
   FLOW_SOLID_MATERIALS,
   FlowSimulation,
 } from '../src/flowSimulation.ts';
 
 test('composite castle spawns soft sandstone, cut stone, and hard iron-granite bones with springs and openings intact', () => {
   const solidRects: number[][] = [];
-  const springBuilds: number[][] = [];
+  const springMasks: number[][] = [];
   const reactions: number[][] = [];
   Object.assign(globalThis, { Module: {
     _pvfs_new_sim: () => 1, _pvfs_set_sim_size() {}, _pvfs_set_max_particles() {},
     _pvfs_set_sim_gravity() {}, _pvfs_add_material() {}, _pvfs_set_parameters() {},
     _pvfs_set_material_physics() {}, _pvfs_set_material_phase() {}, _pvfs_set_material_springs() {},
-    _pvfs_add_solid_rect: (_sim: number, mat: number, x1: number, y1: number, x2: number, y2: number, _sp: number, locked: number) => {
-      solidRects.push([mat, x1, y1, x2, y2, locked]);
+    _pvfs_add_solid_rect_aligned: (
+      _sim: number, mat: number, x1: number, y1: number, x2: number, y2: number,
+      _sp: number, locked: number, _bs: number, ox: number, oy: number,
+    ) => {
+      solidRects.push([mat, x1, y1, x2, y2, locked, ox, oy]);
       return 10;
     },
-    _pvfs_build_springs: (_sim: number, mat: number, r: number) => { springBuilds.push([mat, r]); return 1; },
+    _pvfs_build_springs_mask: (_sim: number, mask: number, r: number) => { springMasks.push([mask, r]); return 1; },
     _pvfs_set_reaction: (_sim: number, ...args: number[]) => { reactions.push(args); },
     _pvfs_clear_reactions() {},
     _pvfs_add_particles_vel() {}, _pvfs_update_sim_before_collisions() {},
-    _pvfs_update_sim_after_collisions() {}, _pvfs_delete_particles() {}, _pvfs_delete_sim() {},
+    _pvfs_update_sim_after_collisions() {}, _pvfs_delete_particles_masked() {}, _pvfs_delete_sim() {},
   } });
 
   const flow = new FlowSimulation(0);
@@ -38,8 +42,8 @@ test('composite castle spawns soft sandstone, cut stone, and hard iron-granite b
   }
   assert.equal(flow.initialCastleParticles, FLOW_OBSTACLE_RECTS.length * 10);
 
-  assert.equal(springBuilds.length, FLOW_SOLID_MATERIALS.length);
-  assert.deepEqual(springBuilds.map(([m]) => m), [...FLOW_SOLID_MATERIALS]);
+  assert.equal(springMasks.length, 1);
+  assert.equal(springMasks[0][0], FLOW_SOLID_MASK);
 
   assert.equal(reactions.length, FLOW_SOLID_MATERIALS.length);
   assert.ok(reactions.every(([attacker]) => attacker === FLOW_MAT_FLUID));

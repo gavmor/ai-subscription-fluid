@@ -162,9 +162,7 @@ export class FluidTank {
     this.img = ctx.createImageData(width, height);
     this.buf32 = new Uint32Array(this.img.data.buffer);
     if (this.sim !== null) {
-      Module._pvfs_set_sim_size!(this.sim, width, height, 0, 0, 0);
-      Module._pvfs_set_sim_gravity?.(this.sim, this.gravX, this.gravY);
-      Module._pvfs_move_sim!(this.sim, dx, dy);
+      Module._pvfs_set_sim_size!(this.sim, width, height, dx, dy, 0);
     }
   }
 

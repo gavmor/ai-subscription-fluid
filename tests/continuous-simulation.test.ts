@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  FLOW_DRAIN_MASK,
   FLOW_MAT_FLUID,
+  FLOW_SOLID_MASK,
   FlowSimulation,
   QUOTA_CYCLE_SECONDS,
   modelCorrosionPower,
@@ -10,20 +12,21 @@ import {
 import { MODELS } from '../src/data.ts';
 
 function mockModule() {
-  const emitted: number[][] = [], gravity: number[][] = [], reactions: number[][] = [];
-  let updates = 0, drains = 0, deleted = 0;
+  const emitted: number[][] = [], gravity: number[][] = [], reactions: number[][] = [], drainMasks: number[] = [];
+  let updates = 0, deleted = 0;
   Object.assign(globalThis, { Module: {
     _pvfs_new_sim: () => 1, _pvfs_set_sim_size() {}, _pvfs_set_max_particles() {},
     _pvfs_set_sim_gravity: (_s: number, ...g: number[]) => gravity.push(g), _pvfs_add_material() {}, _pvfs_set_parameters() {},
     _pvfs_set_material_physics() {}, _pvfs_set_material_phase() {}, _pvfs_set_material_springs() {},
-    _pvfs_add_solid_rect: () => 5, _pvfs_build_springs: () => 1,
+    _pvfs_add_solid_rect_aligned: () => 5, _pvfs_build_springs_mask: () => 1,
     _pvfs_set_reaction: (_s: number, ...args: number[]) => reactions.push(args),
     _pvfs_add_particles_vel: (_s: number, ...args: number[]) => { emitted.push(args); return args[0]; },
     _pvfs_update_sim_before_collisions: () => updates++,
-    _pvfs_update_sim_after_collisions() {}, _pvfs_delete_particles: () => drains++,
+    _pvfs_update_sim_after_collisions() {},
+    _pvfs_delete_particles_masked: (_s: number, _x: number, _y: number, _r: number, mask: number) => drainMasks.push(mask),
     _pvfs_delete_sim: () => deleted++,
   } });
-  return { emitted, gravity, reactions, getUpdates: () => updates, getDrains: () => drains, getDeleted: () => deleted };
+  return { emitted, gravity, reactions, drainMasks, getUpdates: () => updates, getDeleted: () => deleted };
 }
 
 test('flow emits fluid downward, scales corrosion power exponentially with intelligence, and stops after destroy', () => {
@@ -47,7 +50,9 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
   assert.ok(mock.emitted[0][7] > 0);
   assert.deepEqual(mock.gravity[0], [0, 0.16]);
   assert.equal(mock.getUpdates(), 1);
-  assert.ok(mock.getDrains() > 0);
+  assert.ok(mock.drainMasks.length > 0);
+  assert.ok(mock.drainMasks.every((m) => m === FLOW_DRAIN_MASK && (m & FLOW_SOLID_MASK) === 0),
+    'floor drains only target runoff materials and never obstacle solids');
 
   flow.destroy();
   flow.step(1 / 30, 1, 1);
