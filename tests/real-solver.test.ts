@@ -13,16 +13,18 @@ import {
   MAX_FLOW_PARTICLES,
 } from '../src/flowSimulation.ts';
 
-test('real wasm corrosive flow etches castle into sludge and rising fizz bubbles, scaling with intelligence', async () => {
+test('real wasm corrosive flow etches castle into sludge and fizz bubbles under usage quotas and cooldowns', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
 
-  const runModel = (modelIdx: number, speed = 1) => {
+  const runModel = (modelIdx: number, frames = 660, speed = 1) => {
     const flow = new FlowSimulation(modelIdx);
-    let sawGas = false, sawFlash = false, sawSludge = false;
+    let sawGas = false, sawFlash = false, sawSludge = false, sawCooldown = false;
     try {
-      for (let frame = 0; frame < 600; frame++) {
+      for (let frame = 0; frame < frames; frame++) {
         flow.step(1 / 60, speed, speed);
+        const status = flow.getQuotaStatus();
+        if (status.state === 'cooldown') sawCooldown = true;
         const count = m._pvfs_get_particle_count(flow.handle!);
         assert.ok(count > 0 && count <= MAX_FLOW_PARTICLES, `frame ${frame}: invalid particle count ${count}`);
         const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
@@ -42,31 +44,39 @@ test('real wasm corrosive flow etches castle into sludge and rising fizz bubbles
         initialCastle: flow.initialCastleParticles,
         castleRemaining,
         integrity: flow.getCastleIntegrity(),
-        flips: m._pvfs_get_phase_transition_count(flow.handle!),
+        status: flow.getQuotaStatus(),
         sawGas,
         sawSludge,
         sawFlash,
+        sawCooldown,
       };
     } finally { flow.destroy(); }
   };
 
-  const fable = runModel(8, 1);    // intelligence 62 (2.10x)
-  const deepseek = runModel(9, 1); // intelligence 38 (0.35x)
-  const fast = runModel(0, 2);     // Hydrogen 2x speed stability check
+  const fable = runModel(8, 660, 1);    // Ultra, 50% cap (intel 62, 2.10x, 67p burst -> 9.3s cooldown)
+  const deepseek = runModel(9, 660, 1); // pay-as-you-go API (intel 38, 0.35x, steady uncapped stream)
+  const hydro = runModel(0, 660, 2);    // Hydrogen 2x speed stability check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
-  assert.ok(fable.integrity < 0.92, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
+  assert.ok(fable.integrity < 0.96, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
   assert.ok(fable.sawSludge, 'dissolved castle formed sludge');
   assert.ok(fable.sawGas, 'reaction nucleated rising gas bubbles');
   assert.ok(fable.sawFlash, 'reaction boundary triggered reactionFlash');
-  assert.ok(fable.integrity < deepseek.integrity, `Fable (${(fable.integrity * 100).toFixed(1)}%) corroded significantly more than DeepSeek (${(deepseek.integrity * 100).toFixed(1)}%)`);
-  assert.ok(fast.castleRemaining < fast.initialCastle, `2x speed Hydrogen corroded castle (${fast.initialCastle} -> ${fast.castleRemaining})`);
+  assert.equal(fable.sawCooldown, true, 'Fable entered cooldown after exhausting its 50% cap burst');
+  assert.equal(fable.status.cycle, 2, 'Fable reached cycle 2 after cooldown finished');
+
+  assert.equal(deepseek.sawCooldown, false, 'DeepSeek pay-as-you-go never enters cooldown');
+  assert.equal(deepseek.status.state, 'payg');
+  assert.ok(deepseek.castleRemaining < deepseek.initialCastle, 'DeepSeek corroded castle steadily');
+
+  assert.ok(hydro.castleRemaining < hydro.initialCastle, `2x speed Hydrogen corroded castle (${hydro.initialCastle} -> ${hydro.castleRemaining})`);
+  assert.equal(hydro.sawCooldown, true, 'Hydrogen also hits cooldown at the end of its quota window');
 });
 
 test('real wasm flow resize keeps 1:1 pixels, anchors castle at the bottom, and preserves corrosion state', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
-  const flow = new FlowSimulation(8, 253, 500);
+  const flow = new FlowSimulation(0, 253, 500); // Hydrogen (pours across 7.9s window)
   const castleBounds = () => {
     const count = m._pvfs_get_particle_count(flow.handle!);
     const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(flow.handle!), count * 2);
@@ -107,23 +117,29 @@ test('real wasm flow resize keeps 1:1 pixels, anchors castle at the bottom, and 
   } finally { flow.destroy(); }
 });
 
-test('three side-by-side comparison lanes run independently at 1:1 pixels and rank corrosion by intelligence', async () => {
+test('three side-by-side comparison lanes run independently with distinct quota schedules at 1:1 pixels', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
   const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
   const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT));
   try {
-    for (let f = 0; f < 300; f++) {
+    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Fable is already in cooldown.
+    for (let f = 0; f < 180; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1, 1);
     }
+    assert.equal(lanes[0].getQuotaStatus().state, 'payg');
+    assert.equal(lanes[1].getQuotaStatus().state, 'pouring');
+    assert.equal(lanes[2].getQuotaStatus().state, 'cooldown');
+
     const fsLaneW = Math.floor(1920 / FLOW_LANES);
     for (const lane of lanes) lane.resize(fsLaneW, 1080);
-    for (let f = 0; f < 240; f++) {
+    for (let f = 0; f < 360; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1, 1);
     }
     const [deepseekInt, hydrogenInt, fableInt] = lanes.map((l) => l.getCastleIntegrity());
-    assert.ok(fableInt < hydrogenInt && hydrogenInt < deepseekInt,
-      `expected monotonic corrosion by intelligence: DeepSeek ${(deepseekInt * 100).toFixed(1)}% > Hydrogen ${(hydrogenInt * 100).toFixed(1)}% > Fable ${(fableInt * 100).toFixed(1)}%`);
+    assert.ok(hydrogenInt < fableInt,
+      `Hydrogen's larger quota eroded more total castle (${(hydrogenInt * 100).toFixed(1)}%) than capped Fable (${(fableInt * 100).toFixed(1)}%)`);
+    assert.ok(deepseekInt < 1 && fableInt < 1, 'all three lanes corroded their castles');
     for (const lane of lanes) {
       assert.equal(m._pvfs_check_finite(lane.handle!), -1);
       assert.equal(m._pvfs_get_dropped_count(lane.handle!), 0);

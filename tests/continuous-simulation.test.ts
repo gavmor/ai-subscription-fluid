@@ -1,9 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOW_MAT_FLUID, FlowSimulation, modelCorrosionPower } from '../src/flowSimulation.ts';
+import {
+  FLOW_MAT_FLUID,
+  FlowSimulation,
+  QUOTA_CYCLE_SECONDS,
+  modelCorrosionPower,
+  modelQuota,
+} from '../src/flowSimulation.ts';
 import { MODELS } from '../src/data.ts';
 
-test('flow emits fluid downward, scales corrosion power exponentially with intelligence, and stops after destroy', () => {
+function mockModule() {
   const emitted: number[][] = [], gravity: number[][] = [], reactions: number[][] = [];
   let updates = 0, drains = 0, deleted = 0;
   Object.assign(globalThis, { Module: {
@@ -17,25 +23,90 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
     _pvfs_update_sim_after_collisions() {}, _pvfs_delete_particles: () => drains++,
     _pvfs_delete_sim: () => deleted++,
   } });
+  return { emitted, gravity, reactions, getUpdates: () => updates, getDrains: () => drains, getDeleted: () => deleted };
+}
+
+test('flow emits fluid downward, scales corrosion power exponentially with intelligence, and stops after destroy', () => {
+  const mock = mockModule();
 
   const flow = new FlowSimulation(8); // Fable (intel 62)
   const slowFlow = new FlowSimulation(9); // DeepSeek (intel 38)
   const ratio = modelCorrosionPower(MODELS[8].intelligence) / modelCorrosionPower(MODELS[9].intelligence);
   assert.ok(Math.abs(ratio - 6) < 1e-6, `6x span from intel 38 to 62 (got ${ratio})`);
-  assert.ok(Math.abs(reactions[0][2] / reactions[1][2] - 6) < 1e-6, 'reaction rate scales directly with intelligence power');
+  assert.ok(Math.abs(mock.reactions[0][2] / mock.reactions[1][2] - 6) < 1e-6, 'reaction rate scales directly with intelligence power');
   slowFlow.destroy();
 
   flow.step(1 / 30, 1, 1);
-  assert.equal(emitted.length, 1);
-  assert.equal(emitted[0][1], FLOW_MAT_FLUID);
-  assert.equal(emitted[0][6], 0);
-  assert.ok(emitted[0][7] > 0);
-  assert.deepEqual(gravity[0], [0, 0.16]);
-  assert.equal(updates, 1);
-  assert.ok(drains > 0);
+  assert.equal(mock.emitted.length, 1);
+  assert.equal(mock.emitted[0][1], FLOW_MAT_FLUID);
+  assert.equal(mock.emitted[0][6], 0);
+  assert.ok(mock.emitted[0][7] > 0);
+  assert.deepEqual(mock.gravity[0], [0, 0.16]);
+  assert.equal(mock.getUpdates(), 1);
+  assert.ok(mock.getDrains() > 0);
 
   flow.destroy();
   flow.step(1 / 30, 1, 1);
-  assert.equal(updates, 1);
-  assert.equal(deleted, 2);
+  assert.equal(mock.getUpdates(), 1);
+  assert.equal(mock.getDeleted(), 2);
+});
+
+test('subscription models burst their per-dollar quota, stop emitting during cooldown, and refill on the next cycle', () => {
+  const mock = mockModule();
+  const fableSpec = modelQuota(MODELS[8]); // Fable (Ultra, 50% cap)
+  const hydroSpec = modelQuota(MODELS[0]); // Hydrogen (Ultra 20x)
+  assert.equal(fableSpec.payAsYouGo, false);
+  assert.ok(fableSpec.cooldownDuration > hydroSpec.cooldownDuration, 'Fable spends more time in cooldown than Hydrogen');
+  assert.ok(hydroSpec.cycleParticles > fableSpec.cycleParticles * 10, 'Hydrogen has >10x Fable token quota per dollar');
+
+  const flow = new FlowSimulation(8); // Fable
+  try {
+    assert.equal(flow.getQuotaStatus().state, 'pouring');
+    // Step 1 second (60 frames): Fable bursts all ~67 particles in 0.67s then enters cooldown.
+    for (let f = 0; f < 60; f++) flow.step(1 / 60, 1, 1);
+    const duringCooldown = flow.getQuotaStatus();
+    assert.equal(duringCooldown.state, 'cooldown');
+    assert.equal(duringCooldown.emittedTotal, fableSpec.cycleParticles);
+    assert.ok(duringCooldown.cooldownRemaining > 8 && duringCooldown.cooldownRemaining < 9.5);
+
+    // Step 5 more seconds in the middle of cooldown: zero new emissions.
+    const callsBefore = mock.emitted.length;
+    for (let f = 0; f < 300; f++) flow.step(1 / 60, 1, 1);
+    assert.equal(mock.emitted.length, callsBefore, 'no particles emitted during cooldown');
+    assert.equal(flow.getQuotaStatus().state, 'cooldown');
+
+    // Finish the 10-second cycle and step slightly into cycle 2: quota refills and pouring resumes.
+    for (let f = 0; f < 250; f++) flow.step(1 / 60, 1, 1);
+    const cycle2 = flow.getQuotaStatus();
+    assert.equal(cycle2.cycle, 2);
+    assert.equal(cycle2.state, 'pouring');
+    assert.ok(cycle2.emittedTotal > fableSpec.cycleParticles, 'pouring resumed after cooldown reset');
+  } finally {
+    flow.destroy();
+  }
+});
+
+test('pay-as-you-go models pour steadily across full cycles with zero cooldown', () => {
+  const mock = mockModule();
+  const deepseekSpec = modelQuota(MODELS[9]);
+  assert.equal(deepseekSpec.payAsYouGo, true);
+  assert.equal(deepseekSpec.cooldownDuration, 0);
+
+  const flow = new FlowSimulation(9); // DeepSeek
+  try {
+    const frames = QUOTA_CYCLE_SECONDS * 60;
+    for (let f = 0; f < frames; f++) {
+      flow.step(1 / 60, 1, 1);
+      const status = flow.getQuotaStatus();
+      assert.equal(status.state, 'payg');
+      assert.equal(status.cooldownRemaining, 0);
+      assert.equal(status.barFraction, 1);
+    }
+    const afterCycle = flow.getQuotaStatus();
+    assert.ok(Math.abs(afterCycle.emittedTotal - deepseekSpec.cycleParticles) <= 1,
+      `expected ~${deepseekSpec.cycleParticles} particles over 1 cycle, got ${afterCycle.emittedTotal}`);
+    assert.ok(mock.emitted.length > 200, 'steady emissions throughout the cycle');
+  } finally {
+    flow.destroy();
+  }
 });
