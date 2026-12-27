@@ -1,100 +1,52 @@
 import { MODELS, type ModelFluid } from './data';
+import {
+  FLOW_MAT_BONE,
+  FLOW_MAT_FLUID,
+  FLOW_MAT_GAS,
+  FLOW_MAT_PLASTER,
+  FLOW_MAT_SLUDGE,
+  FLOW_MAT_SPENT,
+  FLOW_MAT_STONE,
+  FLOW_SOLID_MATERIALS,
+  OBSTACLE_MATERIALS,
+  buildObstacleRects,
+  type CompositionId,
+  type ObstacleId,
+} from './obstacles';
+
+export {
+  COMPOSITION_BY_ID,
+  COMPOSITION_IDS,
+  COMPOSITION_PRESETS,
+  FLOW_MAT_BONE,
+  FLOW_MAT_CASTLE,
+  FLOW_MAT_FLUID,
+  FLOW_MAT_GAS,
+  FLOW_MAT_PLASTER,
+  FLOW_MAT_SLUDGE,
+  FLOW_MAT_SPENT,
+  FLOW_MAT_STONE,
+  FLOW_SOLID_MATERIALS,
+  OBSTACLE_BY_ID,
+  OBSTACLE_IDS,
+  OBSTACLE_MATERIALS,
+  OBSTACLE_PRESETS,
+  buildObstacleRects,
+  obstacleMaterialShares,
+  type CompositionId,
+  type CompositionPreset,
+  type ObstacleId,
+  type ObstacleMaterialCode,
+  type ObstacleMaterialSpec,
+  type ObstaclePreset,
+  type ObstacleRect,
+} from './obstacles';
 
 export const FLOW_WIDTH = 760;
 export const FLOW_HEIGHT = 500;
 export const FLOW_LANES = 3;
 export const MAX_FLOW_PARTICLES = 6000;
 export const DEFAULT_FLOW_MODELS: readonly [number, number, number] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
-
-export const FLOW_MAT_FLUID = 0;
-export const FLOW_MAT_STONE = 1;
-/** Backwards-compatible alias for medium masonry stone. */
-export const FLOW_MAT_CASTLE = FLOW_MAT_STONE;
-export const FLOW_MAT_SLUDGE = 2;
-export const FLOW_MAT_SPENT = 3;
-export const FLOW_MAT_GAS = 4;
-/** Soft sandstone / plaster exterior cladding and battlements (erodes quickly). */
-export const FLOW_MAT_PLASTER = 5;
-/** Hard iron-granite internal skeleton ("bones" — resists corrosion). */
-export const FLOW_MAT_BONE = 6;
-
-export const FLOW_SOLID_MATERIALS = [FLOW_MAT_PLASTER, FLOW_MAT_STONE, FLOW_MAT_BONE] as const;
-
-export interface ObstacleMaterialSpec {
-  id: number;
-  code: 'S' | '#' | 'B';
-  label: string;
-  /** Relative corrosion rate multiplier (>1 softer, <1 harder). */
-  wearMultiplier: number;
-  /** Stoichiometric neutralization factor (higher = neutralizes acid faster). */
-  stoich: number;
-  gasChance: number;
-  fizzImpulse: number;
-  density: number;
-  viscosity: number;
-  springStiffness: number;
-  springBreakCharge: number;
-  intactRgb: readonly [number, number, number];
-  pittedRgb: readonly [number, number, number];
-  swatchHex: string;
-}
-
-export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
-  {
-    id: FLOW_MAT_PLASTER,
-    code: 'S',
-    label: 'Sandstone (soft)',
-    wearMultiplier: 2.6,
-    stoich: 0.55,
-    gasChance: 0.36,
-    fizzImpulse: 0.032,
-    density: 1.25,
-    viscosity: 0.9,
-    springStiffness: 0.22,
-    springBreakCharge: 0.5,
-    intactRgb: [204, 184, 148],
-    pittedRgb: [122, 96, 66],
-    swatchHex: '#ccb894',
-  },
-  {
-    id: FLOW_MAT_STONE,
-    code: '#',
-    label: 'Cut stone',
-    wearMultiplier: 1.0,
-    stoich: 1.05,
-    gasChance: 0.26,
-    fizzImpulse: 0.025,
-    density: 1.35,
-    viscosity: 0.94,
-    springStiffness: 0.35,
-    springBreakCharge: 0.35,
-    intactRgb: [142, 149, 158],
-    pittedRgb: [73, 54, 43],
-    swatchHex: '#8e959e',
-  },
-  {
-    id: FLOW_MAT_BONE,
-    code: 'B',
-    label: 'Iron-granite bones (hard)',
-    wearMultiplier: 0.08,
-    stoich: 3.0,
-    gasChance: 0.12,
-    fizzImpulse: 0.014,
-    density: 1.5,
-    viscosity: 0.98,
-    springStiffness: 0.55,
-    springBreakCharge: 0.2,
-    intactRgb: [78, 88, 102],
-    pittedRgb: [98, 56, 44],
-    swatchHex: '#4e5866',
-  },
-];
-
-const OBSTACLE_MAT_BY_CODE: Record<string, number> = {
-  S: FLOW_MAT_PLASTER,
-  '#': FLOW_MAT_STONE,
-  B: FLOW_MAT_BONE,
-};
 
 /** Simulated seconds per equal-dollar quota window at 1x speed. */
 export const QUOTA_CYCLE_SECONDS = 10;
@@ -110,6 +62,9 @@ const CASTLE_RECT_INSET = 1.1;
 const CASTLE_TARGET_SPACING_PX = 3.2;
 const CASTLE_BOTTOM_MARGIN = 45;
 const CASTLE_BASE_BOTTOM = 180 + 43 * 5; // 395
+
+/** Default composite castle rects (kept exported for tests and direct inspection). */
+export const FLOW_OBSTACLE_RECTS = buildObstacleRects('castle', 'native');
 
 export interface QuotaSpec {
   /** True for pay-as-you-go APIs (steady flow, no quota cap or cooldown). */
@@ -173,69 +128,7 @@ export function modelCorrosionPower(intelligence: number): number {
   return 0.35 * Math.pow(6, (intelligence - 38) / 24);
 }
 
-// Traced from the supplied castle silhouette (window + doorway intact), layered into
-// three structural materials: soft sandstone facade/battlements (S), cut stone walls (#),
-// and hard iron-granite internal bones (B: spire spine, window frame, tie-beams, ribs, plinth).
-const CASTLE = [
-  '...............S................',
-  '...............SS...............',
-  '..............SSSS..............',
-  '..............S##S..............',
-  '.............S#BB#S.............',
-  '............S##BB##S............',
-  '............S##BB##S............',
-  '...........SS##BB##S............',
-  '............S##BB#S.............',
-  '............S#BBB#S.............',
-  '............SBBBBBS.............',
-  '............BB#..BB.............',
-  '............BB...BB.............',
-  '............BB...BB.............',
-  '............BB...BB.............',
-  '............SBBBBBS.............',
-  '............S##BB#S.............',
-  '............S##BB#S.............',
-  '......SS....S##BB###S...S.......',
-  '......SS..SS###BB###S..SSS......',
-  '......SS#######BB#######SS......',
-  '......SS#######BB#######SS......',
-  '......SSBBBBBBBBBBBBBBBBSS......',
-  '......SS#B#####BB#####B#SS......',
-  '.SSS.SSS#B#####BB#####B#SSS..SS.',
-  '.SSS.SSS#B#####BB#####B#SSS.SSS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BB#######BB#######BB###SS.',
-  '.SS###BBBBBBBBBBBBBBBBBBBB###SS.',
-  '.SS###BBBBBBBBBBBBBBBBBBBB###SS.',
-  'SSS###BB####BBBBBBBB####BB###SSS',
-  'SSS###BB####BB....BB####BB###SSS',
-  'SSS###BB####BB....BB####BB###SSS',
-  'SSS###BB####BB....BB####BB###SSS',
-  'SSS###BB###BB.....BB####BB###SSS',
-  'SSS###BBBBBBB.....BBBBBBBB###SSS',
-  '.SSBBBBBBBBBB......BBBBBBBBSS...',
-];
-
-export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, number, number])[] = (() => {
-  const rects: [number, number, number, number, number][] = [];
-  CASTLE.forEach((row, y) => {
-    for (const match of row.matchAll(/S+|#+|B+/g)) {
-      const mat = OBSTACLE_MAT_BY_CODE[match[0][0]];
-      const x1 = 300 + match.index * 5, x2 = x1 + match[0].length * 5, y1 = 180 + y * 5;
-      const previous = rects.find(r => r[0] === x1 && r[2] === x2 && r[3] === y1 && r[4] === mat);
-      if (previous) previous[3] += 5;
-      else rects.push([x1, y1, x2, y1 + 5, mat]);
-    }
-  });
-  return rects;
-})();
-
-/** A bounded 1:1-pixel simulation for one model corroding a composite castle under usage quotas. */
+/** A bounded 1:1-pixel simulation for one model corroding a configurable obstacle under usage quotas. */
 export class FlowSimulation {
   private sim: number | null;
   private carry = 0;
@@ -252,11 +145,21 @@ export class FlowSimulation {
     [FLOW_MAT_BONE]: 0,
   };
   readonly quota: QuotaSpec;
+  readonly obstacleId: ObstacleId;
+  readonly compositionId: CompositionId;
   readonly initialCastleParticles: number;
 
-  constructor(private readonly model: number, width = FLOW_WIDTH, height = FLOW_HEIGHT) {
+  constructor(
+    private readonly model: number,
+    width = FLOW_WIDTH,
+    height = FLOW_HEIGHT,
+    obstacleId: ObstacleId = 'castle',
+    compositionId: CompositionId = 'native',
+  ) {
     this.simW = Math.max(180, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
+    this.obstacleId = obstacleId;
+    this.compositionId = compositionId;
     const modelInfo = MODELS[this.model] ?? MODELS[0];
     this.quota = modelQuota(modelInfo);
     this.cycleRemaining = this.quota.cycleParticles;
@@ -281,20 +184,21 @@ export class FlowSimulation {
     Module._pvfs_set_material_phase?.(sim, FLOW_MAT_FLUID, 0, 0, FLOW_MAT_SPENT, 1.0, 0);
     Module._pvfs_set_material_phase?.(sim, FLOW_MAT_GAS, 0.03, 1.4, FLOW_MAT_EVAPORATE, 0, 0);
 
-    // Composite castle materials: soft sandstone, medium stone, and hard iron-granite bones.
+    // Composite obstacle materials: soft sandstone, cut stone, and hard iron-granite bones.
     for (const spec of OBSTACLE_MATERIALS) {
       Module._pvfs_set_material_physics?.(sim, spec.id, spec.density, 1.0, spec.viscosity);
       Module._pvfs_set_material_phase?.(sim, spec.id, 0, 0, FLOW_MAT_SLUDGE, 1.0, 0.28);
       Module._pvfs_set_material_springs?.(sim, spec.id, spec.springStiffness, 0.08, 0.22, spec.springBreakCharge, 0);
     }
 
-    // Keep physical castle particle spacing consistent (~3.2 px) regardless of viewport size.
+    // Keep physical obstacle particle spacing consistent (~3.2 px) regardless of viewport size.
     const kr = Module._pvfs_get_kernel_radius?.(sim) || 5.0;
     const spacingRatio = Math.max(0.45, Math.min(0.88, CASTLE_TARGET_SPACING_PX / kr));
     const springRadius = Math.min(0.95, spacingRatio * 1.28);
 
+    const rects = buildObstacleRects(obstacleId, compositionId);
     let castleParticles = 0;
-    for (const [x1, y1, x2, y2, mat] of FLOW_OBSTACLE_RECTS) {
+    for (const [x1, y1, x2, y2, mat] of rects) {
       const added = Module._pvfs_add_solid_rect?.(
         sim,
         mat,
@@ -366,7 +270,7 @@ export class FlowSimulation {
   }
 
   /**
-   * Resizes the 1:1 simulation domain without stretching: keeps the composite castle
+   * Resizes the 1:1 simulation domain without stretching: keeps the obstacle
    * centered horizontally and anchored at the bottom while preserving corrosion state.
    */
   resize(width: number, height: number): void {
@@ -407,7 +311,7 @@ export class FlowSimulation {
     return Math.max(0, Math.min(1, integrity / initial));
   }
 
-  /** Remaining fraction [0, 1] of initial composite castle structural integrity. */
+  /** Remaining fraction [0, 1] of initial composite obstacle structural integrity. */
   getCastleIntegrity(): number {
     const sim = this.sim;
     if (sim === null || this.initialCastleParticles <= 0) return 0;

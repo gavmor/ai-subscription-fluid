@@ -159,3 +159,38 @@ test('three side-by-side comparison lanes run independently with distinct quota 
     for (const lane of lanes) lane.destroy();
   }
 });
+
+test('all six obstacle shapes and soft vs armored compositions run stably in real wasm', async () => {
+  const m = await createPVFS();
+  Object.assign(globalThis, { Module: m });
+  const { OBSTACLE_IDS } = await import('../src/flowSimulation.ts');
+
+  for (const id of OBSTACLE_IDS) {
+    const flow = new FlowSimulation(0, 253, 500, id, 'native');
+    try {
+      assert.ok(flow.initialCastleParticles > 300 && flow.initialCastleParticles < 2600,
+        `${id}: unexpected initial solid particle count ${flow.initialCastleParticles}`);
+      for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
+      assert.ok(flow.getCastleIntegrity() < 1, `${id}: corrosion progressed`);
+      assert.equal(m._pvfs_check_finite(flow.handle!), -1, `${id}: all particles finite`);
+      assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0, `${id}: zero NaN drops`);
+    } finally {
+      flow.destroy();
+    }
+  }
+
+  // Same shape (vault): soft sandstone erodes much faster than reinforced armor.
+  const softVault = new FlowSimulation(0, 253, 500, 'vault', 'soft');
+  const armoredVault = new FlowSimulation(0, 253, 500, 'vault', 'armored');
+  try {
+    for (let f = 0; f < 240; f++) {
+      softVault.step(1 / 60, 1, 1);
+      armoredVault.step(1 / 60, 1, 1);
+    }
+    assert.ok(softVault.getCastleIntegrity() < armoredVault.getCastleIntegrity(),
+      `soft vault (${(softVault.getCastleIntegrity() * 100).toFixed(1)}%) eroded faster than armored vault (${(armoredVault.getCastleIntegrity() * 100).toFixed(1)}%)`);
+  } finally {
+    softVault.destroy();
+    armoredVault.destroy();
+  }
+});

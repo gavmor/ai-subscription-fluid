@@ -13,28 +13,28 @@ Ten AI models rendered as immiscible fluids in a tank.
   (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
 - Both interactive experiments live together on **one long-form article page**
   with Mantine control panels, live model-parameter table, methodology, and
-  qualitative takeaways (`nuqs` persists `cream`, `models`, `rate`, and
-  `velocity` in URL query parameters, and `?mode=flow` scrolls directly to
-  Experiment II). Off-screen simulations auto-pause via `IntersectionObserver`
-  so only visible WASM loops run.
-- **Experiment II (Quotas & castle bones)** compares three nozzle/castle pairs
+  qualitative takeaways (`nuqs` persists `cream`, `models`, `obstacle`,
+  `composition`, `rate`, and `velocity` in URL query parameters, and
+  `?mode=flow` scrolls directly to Experiment II). Off-screen simulations
+  auto-pause via `IntersectionObserver` so only visible WASM loops run.
+- **Experiment II (Quotas & composite obstacles)** compares three model streams
   side-by-side at 1:1 screen pixels (in full screen, the canvas expands to the
-  full viewport without stretching, anchoring castles at the bottom and pouring
-  from the top): each castle is built from three locked, spring-welded obstacle
-  materials in `pvfs2d` — soft sandstone cladding/battlements (`2.6×` wear),
-  cut stone walls (`1.0×`), and hard iron-granite internal bones (`0.08×` wear:
-  spire spine, window frame, tie-beams, buttress ribs, and foundation plinth) —
-  so softer outer stone dissolves first to expose the harder internal skeleton.
-  Subscription lanes burst their per-dollar token
+  full viewport without stretching, anchoring obstacles at the bottom and
+  pouring from the top). Six varied obstacle shapes (`castle`, `vault`,
+  `baffles`, `bridge`, `geode`, `reef`) can be paired with five material
+  compositions (`native`, `soft`, `stone`, `armored`, `inverted`) built from
+  three locked, spring-welded obstacle materials in `pvfs2d` — soft sandstone
+  (`2.6×` wear), cut stone (`1.0×`), and hard iron-granite bones (`0.08×`
+  wear). Subscription lanes burst their per-dollar token
   quota (`treemap_deepseek.csv`) at equal peak rate and then enter cooldown
   until the next quota window while pay-as-you-go (`DeepSeek`) pours steadily
   with no cap, and each model's corrosion power rises exponentially with its
   intelligence index on the same 6× span as tank density
   (`0.35 * 6^((intel-38)/24)`), with stoichiometric neutralization, heavy
   sludge runoff, and rising fizz bubbles that pop at the free surface. The
-  Mantine control deck provides comparison presets, lane pickers, shared speed
-  and inlet-velocity sliders; it is an illustrative model, not a measured
-  benchmark.
+  Mantine control deck provides comparison presets, lane pickers, obstacle
+  shape and composition selectors, and shared speed/velocity sliders; it is an
+  illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
   $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's

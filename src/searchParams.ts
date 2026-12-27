@@ -1,6 +1,11 @@
 import { createParser, parseAsBoolean, parseAsStringLiteral } from 'nuqs';
 import { MODELS } from './data';
-import { DEFAULT_FLOW_MODELS, FLOW_LANES } from './flowSimulation';
+import {
+  COMPOSITION_IDS,
+  DEFAULT_FLOW_MODELS,
+  FLOW_LANES,
+  OBSTACLE_IDS,
+} from './flowSimulation';
 
 export const APP_MODES = ['tank', 'flow'] as const;
 export type AppMode = (typeof APP_MODES)[number];
@@ -56,3 +61,5 @@ function createClampedStepParser(min: number, max: number) {
 
 export const flowRateParser = createClampedStepParser(0.5, 2).withDefault(1);
 export const flowVelocityParser = createClampedStepParser(0.5, 2).withDefault(1);
+export const obstacleParser = parseAsStringLiteral(OBSTACLE_IDS).withDefault('castle');
+export const compositionParser = parseAsStringLiteral(COMPOSITION_IDS).withDefault('native');

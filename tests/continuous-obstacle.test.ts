@@ -60,3 +60,44 @@ test('composite castle spawns soft sandstone, cut stone, and hard iron-granite b
   assert.ok(!solid(380, 390), 'doorway remains open');
   flow.destroy();
 });
+
+test('all six obstacle blueprints have 42x32 grids, distinct silhouettes, and valid composition remaps', async () => {
+  const {
+    COMPOSITION_IDS,
+    OBSTACLE_PRESETS,
+    buildObstacleRects,
+    obstacleMaterialShares,
+  } = await import('../src/flowSimulation.ts');
+
+  assert.equal(OBSTACLE_PRESETS.length, 6);
+  const signatures = new Set<string>();
+  for (const preset of OBSTACLE_PRESETS) {
+    assert.equal(preset.grid.length, 42, `${preset.id} must be 42 rows tall`);
+    for (const row of preset.grid) {
+      assert.equal(row.length, 32, `${preset.id} row must be 32 cols wide`);
+      assert.match(row, /^[.S#B]+$/, `${preset.id} row contains only valid material chars`);
+    }
+    const nativeShares = obstacleMaterialShares(preset.id, 'native');
+    assert.ok(nativeShares[FLOW_MAT_PLASTER] > 0, `${preset.id} native has sandstone`);
+    assert.ok(nativeShares[FLOW_MAT_STONE] > 0, `${preset.id} native has cut stone`);
+    assert.ok(nativeShares[FLOW_MAT_BONE] > 0, `${preset.id} native has iron-granite bones`);
+    signatures.add(preset.grid.join(''));
+
+    for (const comp of COMPOSITION_IDS) {
+      const rects = buildObstacleRects(preset.id, comp);
+      assert.ok(rects.length > 0, `${preset.id}:${comp} yields obstacle rects`);
+    }
+
+    // Composition invariants
+    const softShares = obstacleMaterialShares(preset.id, 'soft');
+    assert.equal(softShares[FLOW_MAT_PLASTER], 1);
+    const stoneShares = obstacleMaterialShares(preset.id, 'stone');
+    assert.equal(stoneShares[FLOW_MAT_STONE], 1);
+    const armoredShares = obstacleMaterialShares(preset.id, 'armored');
+    assert.equal(armoredShares[FLOW_MAT_PLASTER], 0);
+    const invertedShares = obstacleMaterialShares(preset.id, 'inverted');
+    assert.ok(Math.abs(invertedShares[FLOW_MAT_PLASTER] - nativeShares[FLOW_MAT_BONE]) < 1e-9);
+    assert.ok(Math.abs(invertedShares[FLOW_MAT_BONE] - nativeShares[FLOW_MAT_PLASTER]) < 1e-9);
+  }
+  assert.equal(signatures.size, 6, 'all six obstacle shapes are distinct');
+});

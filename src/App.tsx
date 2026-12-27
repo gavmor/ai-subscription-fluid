@@ -142,14 +142,17 @@ export function App() {
             </Text>
 
             <Text className="prose">
-              To watch volume, cooldowns, and capability interact in real time, the rig below pits
-              three models side-by-side over identical <strong>composite castles</strong> made of
-              three locked, spring-welded obstacle materials in <Code>pvfs2d</Code>: soft{' '}
-              <strong>sandstone</strong> battlements and cladding (<Code>2.6× wear</Code>),
-              medium <strong>cut stone</strong> keep walls (<Code>1.0× wear</Code>), and an internal
-              skeleton of hard <strong>iron-granite bones</strong> (<Code>0.08× wear</Code>—central
-              spire spine, window frame, rampart tie-beam, buttress ribs, doorway piers, and
-              bedrock plinth).
+              To watch volume, cooldowns, and capability interact across different kinds of work,
+              the rig below pits three models side-by-side over configurable{' '}
+              <strong>composite obstacles</strong> made of up to three locked, spring-welded
+              materials in <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>2.6× wear</Code>),
+              medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and hard{' '}
+              <strong>iron-granite bones</strong> (<Code>0.08× wear</Code>). Pick from six
+              architectures—a classic composite castle, an <em>armored vault</em> (hard shell
+              hiding a soft treasury core), <em>cascade baffles</em> (staggered trays where pooled
+              acid keeps reacting during cooldowns), a <em>truss arch bridge</em>, a{' '}
+              <em>concentric geode</em>, or a <em>porous sandstone reef</em>—and swap or invert
+              their material compositions to stress-test volume vs. penetration.
             </Text>
 
             <Text className="prose">
@@ -164,13 +167,12 @@ export function App() {
             <ContinuousFlow />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> Watch the erosion stages across the default trio.
-              Fable&apos;s opening burst violently etches the spire and immediately triggers its
-              cooldown lock. While Fable recharges, DeepSeek&apos;s uncapped stream strips the soft
-              sandstone cladding and Hydrogen&apos;s massive quota washes away the cut-stone bays,
-              exposing the darker iron-granite bones underneath. Try the{' '}
-              <em>Frontier sprint</em> preset or go full screen (1:1 screen pixels, castles anchored
-              at the bottom) to watch high-potency bursts gnaw directly into the exposed skeleton.
+              <strong>Observation:</strong> Compare the <em>Porous sandstone reef</em> against the{' '}
+              <em>Armored vault</em>. On the soft reef, Hydrogen&apos;s huge quota and DeepSeek&apos;s
+              uncapped stream chew through the caverns while Fable sits in cooldown. Switch to the{' '}
+              <em>Armored vault</em> (or invert the castle&apos;s composition) and the dynamic
+              flips: weak streams bounce off the iron-granite dome, while high-potency frontier
+              bursts punch through the roof plug and hollow out the soft core beneath.
             </Text>
           </Stack>
         </section>
