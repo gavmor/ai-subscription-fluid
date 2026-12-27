@@ -144,16 +144,17 @@ export function App() {
             <Text className="prose">
               To watch volume, cooldowns, and capability interact across different kinds of work,
               the rig below pits three models side-by-side over configurable{' '}
-              <strong>composite obstacles</strong> made of up to three locked, spring-welded
-              materials in <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>5.5× wear</Code>,
-              melts like chalk), medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and
+              <strong>composite obstacles</strong> made of up to three spring-welded materials in{' '}
+              <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>5.5× wear</Code>, melts
+              like chalk), medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and
               near-impervious <strong>iron-granite bones</strong> (<Code>0.015× wear</Code>—nearly
-              370× tougher than sandstone, neutralizing weak acid on contact). Pick from six
-              architectures—a classic composite castle, an <em>armored vault</em> (a watertight
-              iron-granite dome shielding a soft treasury core), <em>cascade baffles</em> (staggered
-              trays where pooled acid keeps reacting during cooldowns), a <em>truss arch bridge</em>,
-              a <em>concentric geode</em>, or a <em>porous sandstone reef</em>—and swap or invert
-              their material compositions to stress-test volume vs. armor.
+              370× tougher than sandstone, neutralizing weak acid on contact). Pick from eight
+              architectures—including six anchored silhouettes (composite castle, <em>armored vault</em>,
+              <em>cascade baffles</em>, <em>truss arch bridge</em>, <em>concentric geode</em>, and{' '}
+              <em>porous sandstone reef</em>) plus two <strong>load-bearing collapsing structures</strong>:
+              a <em>dependency tree</em> (three heavy sandstone modules hung from locked ceiling pins
+              by narrow cut-stone necks) and a <em>keystone arch</em> (an unlocked arch span and
+              citadel braced between stone piers by a central keystone).
             </Text>
 
             <Text className="prose">
@@ -162,19 +163,21 @@ export function App() {
               Fable (<Code>2.10×</Code>) carries six times the bite of DeepSeek (<Code>0.35×</Code>).
               Yet under a 10-second equal-dollar quota window, Fable&apos;s 50% Ultra cap runs dry
               in <strong>0.67 seconds</strong>—leaving it idle in cooldown for 9.33 seconds while
-              Hydrogen pours for 7.91 seconds and DeepSeek never stops.
+              Hydrogen pours for 7.91 seconds and DeepSeek never stops. Drag directly on the canvas
+              with the <strong>Prompt brush</strong> to steer streams onto a load-bearing joint (
+              <strong>Focus</strong>), stir pooled acid (<strong>Stir</strong>), or vacuum away
+              spent sludge clogging a cavity (<strong>Compact /clear</strong>)—mirrored across all
+              three lanes for a controlled side-by-side comparison.
             </Text>
 
             <ContinuousFlow />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> Compare the <em>Porous sandstone reef</em> against the{' '}
-              <em>Armored vault</em>. On the soft reef, Hydrogen&apos;s huge quota and DeepSeek&apos;s
-              uncapped stream dissolve the sandstone caverns rapidly while Fable sits in cooldown.
-              Switch to the <em>Armored vault</em> and the watertight iron-granite dome deflects
-              every stream cleanly over its shoulders—then switch composition to{' '}
-              <em>All sandstone</em> or <em>Inverted</em> to watch the exact same silhouette melt
-              open.
+              <strong>Observation:</strong> Try switching to the <em>Dependency tree (collapsing)</em>{' '}
+              or <em>Keystone arch (collapsing)</em> and dragging the <strong>Focus</strong> brush
+              onto a narrow cut-stone hanger neck. Rather than dissolving a module pixel-by-pixel,
+              severing one load-bearing joint drops the entire suspended block onto the floor—the
+              physical equivalent of targeted architectural prompting vs. brute-force token volume.
             </Text>
           </Stack>
         </section>

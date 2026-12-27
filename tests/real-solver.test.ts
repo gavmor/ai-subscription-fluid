@@ -223,3 +223,61 @@ test('all six obstacle shapes run stably, vault iron-granite dome is watertight,
     armoredVault.destroy();
   }
 });
+
+test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and respond cleanly to focus & compact brushes', async () => {
+  const m = await createPVFS();
+  Object.assign(globalThis, { Module: m });
+  const { FLOW_MAT_FLUID } = await import('../src/flowSimulation.ts');
+
+  for (const id of ['deptree', 'keystone'] as const) {
+    // Dry stability: 360 frames idle without spontaneous snapping or collapse.
+    const dry = new FlowSimulation(0, 253, 500, id, 'native');
+    try {
+      for (let f = 0; f < 360; f++) dry.step(1 / 60, 0, 1);
+      assert.equal(dry.getCastleIntegrity(), 1, `${id}: stays 100% intact when dry`);
+      assert.equal(dry.getCollapsedShare(), 0, `${id}: zero dry collapse`);
+      assert.equal(m._pvfs_check_finite(dry.handle!), -1, `${id}: dry sim finite`);
+    } finally {
+      dry.destroy();
+    }
+
+    // Wet collapse: corroding the load-bearing joints drops a large share onto the floor.
+    const wet = new FlowSimulation(9, 253, 500, id, 'native');
+    try {
+      for (let f = 0; f < 600; f++) wet.step(1 / 60, 1.5, 1.2);
+      assert.ok(wet.getCollapsedShare() > 0.15,
+        `${id}: expected >15% structural collapse once joints sever (got ${(wet.getCollapsedShare() * 100).toFixed(1)}%)`);
+      assert.ok(wet.getCastleIntegrity() < 0.75,
+        `${id}: standing integrity reflects collapsed mass (${(wet.getCastleIntegrity() * 100).toFixed(1)}%)`);
+      assert.equal(m._pvfs_check_finite(wet.handle!), -1, `${id}: wet sim finite`);
+      assert.equal(m._pvfs_get_dropped_count(wet.handle!), 0, `${id}: zero NaN drops`);
+    } finally {
+      wet.destroy();
+    }
+  }
+
+  // Focus brush steers falling fluid sideways without breaking dry springs, and compact preserves solid rock.
+  const guided = new FlowSimulation(0, 253, 500, 'deptree', 'native');
+  try {
+    for (let f = 0; f < 180; f++) {
+      guided.applyBrush('focus', 66, 230);
+      guided.step(1 / 60, 1, 1);
+    }
+    const count = m._pvfs_get_particle_count(guided.handle!);
+    const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(guided.handle!), count * 2);
+    const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(guided.handle!), count);
+    let sumX = 0, nFluid = 0;
+    for (let i = 0; i < count; i++) {
+      if (mats[i] === FLOW_MAT_FLUID) { sumX += pos[2 * i]; nFluid++; }
+    }
+    assert.ok(nFluid > 0 && sumX / nFluid < 112,
+      `focus brush pulled stream left of center 126.5 (mean x ${(sumX / Math.max(1, nFluid)).toFixed(1)})`);
+
+    const solidBefore = guided.getCastleIntegrity();
+    guided.applyBrush('compact', 126, 300, 0, 0, 220);
+    assert.equal(guided.getCastleIntegrity(), solidBefore, 'compact brush leaves obstacle rock untouched');
+    assert.equal(m._pvfs_check_finite(guided.handle!), -1);
+  } finally {
+    guided.destroy();
+  }
+});

@@ -117,6 +117,8 @@ body {
 }
 
 .flow-lane-hud {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -124,6 +126,31 @@ body {
   min-width: 0;
   text-align: center;
   gap: 2px;
+}
+
+.flow-brush-ring {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 1.5px solid rgba(58, 107, 194, 0.85);
+  background: rgba(58, 107, 194, 0.08);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.flow-brush-ring.is-mirrored {
+  border-style: dashed;
+  opacity: 0.72;
+}
+
+.flow-brush-ring.mode-stir {
+  border-color: rgba(217, 119, 6, 0.88);
+  background: rgba(217, 119, 6, 0.08);
+}
+
+.flow-brush-ring.mode-compact {
+  border-color: rgba(16, 152, 114, 0.9);
+  background: rgba(16, 152, 114, 0.1);
 }
 
 .flow-lane-hud + .flow-lane-hud {
@@ -184,6 +211,14 @@ canvas {
   border: 1px solid var(--border);
   border-radius: 6px;
   touch-action: none;
+}
+
+.flow-stage canvas {
+  cursor: crosshair;
+}
+
+.flow-stage canvas:active {
+  cursor: grabbing;
 }
 
 .tank-wrap canvas {
