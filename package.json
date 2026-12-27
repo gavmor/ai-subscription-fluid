@@ -3,6 +3,7 @@
     "@mantine/core": "^7.17.0",
     "@mantine/hooks": "^7.17.0",
     "lil-gui": "^0.21.0",
+    "liquid-layers-wasm": "github:gavmor/liquid-layers-wasm#feat/corrosion-chemistry",
     "preact": "^10.26.0"
   },
   "devDependencies": {
