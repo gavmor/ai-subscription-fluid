@@ -4,6 +4,7 @@
     "@mantine/hooks": "^7.17.0",
     "lil-gui": "^0.21.0",
     "liquid-layers-wasm": "github:gavmor/liquid-layers-wasm#main",
+    "nuqs": "^2.10.3",
     "preact": "^10.26.0"
   },
   "devDependencies": {

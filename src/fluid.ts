@@ -65,7 +65,9 @@ export class FluidTank {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onStats: (stats: FrameStats) => void,
+    initialCreamRises = false,
   ) {
+    this.creamRises = initialCreamRises;
     this.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('2d canvas context unavailable');
@@ -107,6 +109,7 @@ export class FluidTank {
   }
 
   setCreamRises(creamRises: boolean): void {
+    if (this.creamRises === creamRises) return;
     this.creamRises = creamRises;
     if (this.sim !== null) this.init();
   }

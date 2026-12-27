@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { MantineProvider } from '@mantine/core';
+import { NuqsAdapter } from 'nuqs/adapters/react';
 import createPVFS from 'liquid-layers-wasm';
 // Full stylesheet: per-component CSS files omit the default CSS
 // variables (--mantine-color-*, --mantine-primary-color-filled, ...)
@@ -12,8 +13,10 @@ const globalModule = ((globalThis as unknown as { Module?: Partial<PvfsModule> }
 void createPVFS().then((wasm) => Object.assign(globalModule, wasm));
 
 render(
-  <MantineProvider defaultColorScheme="auto">
-    <App />
-  </MantineProvider>,
+  <NuqsAdapter>
+    <MantineProvider defaultColorScheme="auto">
+      <App />
+    </MantineProvider>
+  </NuqsAdapter>,
   document.getElementById('app')!,
 );
