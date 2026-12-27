@@ -27,13 +27,22 @@ function mixChannel(a: number, b: number, t: number): number {
   return Math.round(a + (b - a) * t);
 }
 
-function paintBlock(buf: Uint32Array, cx: number, cy: number, halfLo: number, halfHi: number, px: number): void {
+function paintBlock(
+  buf: Uint32Array,
+  bufW: number,
+  bufH: number,
+  cx: number,
+  cy: number,
+  halfLo: number,
+  halfHi: number,
+  px: number,
+): void {
   const x0 = Math.max(0, cx - halfLo);
-  const x1 = Math.min(FLOW_WIDTH - 1, cx + halfHi);
+  const x1 = Math.min(bufW - 1, cx + halfHi);
   const y0 = Math.max(0, cy - halfLo);
-  const y1 = Math.min(FLOW_HEIGHT - 1, cy + halfHi);
+  const y1 = Math.min(bufH - 1, cy + halfHi);
   for (let y = y0; y <= y1; y++) {
-    const row = y * FLOW_WIDTH;
+    const row = y * bufW;
     for (let x = x0; x <= x1; x++) buf[row + x] = px;
   }
 }
@@ -42,6 +51,13 @@ export function ContinuousFlow() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
+  const simRef = useRef<FlowSimulation | null>(null);
+  const surfaceRef = useRef<{
+    width: number;
+    height: number;
+    img: ImageData;
+    buf: Uint32Array;
+  } | null>(null);
   const [model, setModel] = useState(0);
   const [rate, setRate] = useState(1);
   const [velocity, setVelocity] = useState(1);
@@ -52,10 +68,41 @@ export function ContinuousFlow() {
   const values = useRef({ rate, velocity, running });
   values.current = { rate, velocity, running };
 
+  const resizeCanvas = (width: number, height: number) => {
+    const el = canvas.current;
+    if (!el) return;
+    const w = Math.max(1, Math.round(width));
+    const h = Math.max(1, Math.round(height));
+    if (el.width !== w || el.height !== h || !surfaceRef.current) {
+      el.width = w;
+      el.height = h;
+      const ctx = el.getContext('2d');
+      if (ctx) {
+        const img = ctx.createImageData(w, h);
+        surfaceRef.current = { width: w, height: h, img, buf: new Uint32Array(img.data.buffer) };
+      }
+    }
+    simRef.current?.resize(w, h);
+  };
+
   useEffect(() => {
-    const change = () => setFullscreen(document.fullscreenElement === wrap.current);
-    document.addEventListener('fullscreenchange', change);
-    return () => document.removeEventListener('fullscreenchange', change);
+    const syncSize = () => {
+      const fs = document.fullscreenElement === wrap.current;
+      setFullscreen(fs);
+      if (fs) resizeCanvas(window.innerWidth, window.innerHeight);
+      else resizeCanvas(FLOW_WIDTH, FLOW_HEIGHT);
+    };
+    const onWindowResize = () => {
+      if (document.fullscreenElement === wrap.current) {
+        resizeCanvas(window.innerWidth, window.innerHeight);
+      }
+    };
+    document.addEventListener('fullscreenchange', syncSize);
+    window.addEventListener('resize', onWindowResize);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncSize);
+      window.removeEventListener('resize', onWindowResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -83,8 +130,11 @@ export function ContinuousFlow() {
   useLayoutEffect(() => {
     const el = canvas.current!;
     const ctx = el.getContext('2d')!;
-    const img = ctx.createImageData(FLOW_WIDTH, FLOW_HEIGHT);
-    const buf = new Uint32Array(img.data.buffer);
+    const isFs = document.fullscreenElement === wrap.current;
+    const initW = isFs ? window.innerWidth : FLOW_WIDTH;
+    const initH = isFs ? window.innerHeight : FLOW_HEIGHT;
+    resizeCanvas(initW, initH);
+
     const [fluidR, fluidG, fluidB] = parseHexRgb(MODELS[model].color);
     // Neutralized fluid is paler and desaturated compared to fresh acidic fluid.
     const spentR = mixChannel(fluidR, 155, 0.52);
@@ -100,6 +150,8 @@ export function ContinuousFlow() {
 
     const draw = (now: number) => {
       if (!simulation || stopped) return;
+      const surface = surfaceRef.current;
+      if (!surface) return;
       const v = values.current;
       if (v.running) {
         simulation.step(
@@ -117,9 +169,19 @@ export function ContinuousFlow() {
       const charges = new Float32Array(Module.HEAPF32!.buffer, Module._pvfs_get_particle_charges!(sim), count);
       const flash = new Uint8Array(Module.HEAPU8!.buffer, Module._pvfs_get_particle_reaction_flash!(sim), count);
 
+      const { width: bufW, height: bufH, img, buf } = surface;
+      const sx = bufW / simulation.width;
+      const sy = bufH / simulation.height;
+      const scale = Math.min(sx, sy);
+      const castleLo = Math.max(2, Math.round(2 * scale));
+      const castleHi = Math.max(1, Math.round(1.5 * scale));
+      const fluidHalf = Math.max(1, Math.round(1.25 * scale));
+      const gasLo = Math.max(1, Math.round(1 * scale));
+      const gasHi = Math.max(0, Math.round(0.6 * scale));
+
       buf.fill(0);
 
-      // Pass 1: castle solids (4x4 crisp blocks) so active fluid and fizz paint cleanly over them.
+      // Pass 1: castle solids so active fluid and fizz paint cleanly over them.
       for (let i = 0; i < count; i++) {
         if (mats[i] !== FLOW_MAT_CASTLE) continue;
         const c = Math.max(0, Math.min(1, charges[i]));
@@ -133,19 +195,19 @@ export function ContinuousFlow() {
           g = mixChannel(g, 248, f * 0.72);
           b = mixChannel(b, 186, f * 0.72);
         }
-        paintBlock(buf, pos[2 * i] | 0, pos[2 * i + 1] | 0, 2, 1, packAbgr(r, g, b, 255));
+        paintBlock(buf, bufW, bufH, (pos[2 * i] * sx) | 0, (pos[2 * i + 1] * sy) | 0, castleLo, castleHi, packAbgr(r, g, b, 255));
       }
 
       // Pass 2: fluid, neutralized spent fluid, and heavy sludge runoff.
       for (let i = 0; i < count; i++) {
         const m = mats[i];
         if (m === FLOW_MAT_CASTLE || m === FLOW_MAT_GAS) continue;
-        const x = pos[2 * i] | 0;
-        const y = pos[2 * i + 1] | 0;
+        const x = (pos[2 * i] * sx) | 0;
+        const y = (pos[2 * i + 1] * sy) | 0;
         if (m === FLOW_MAT_SLUDGE) {
-          paintBlock(buf, x, y, 1, 1, sludgePx);
+          paintBlock(buf, bufW, bufH, x, y, fluidHalf, fluidHalf, sludgePx);
         } else if (m === FLOW_MAT_SPENT) {
-          paintBlock(buf, x, y, 1, 1, spentPx);
+          paintBlock(buf, bufW, bufH, x, y, fluidHalf, fluidHalf, spentPx);
         } else if (m === FLOW_MAT_FLUID) {
           const c = Math.max(0, Math.min(1, charges[i]));
           const f = flash[i] / 255;
@@ -157,7 +219,7 @@ export function ContinuousFlow() {
             g = mixChannel(g, 252, f * 0.65);
             b = mixChannel(b, 195, f * 0.65);
           }
-          paintBlock(buf, x, y, 1, 1, packAbgr(r, g, b, 245));
+          paintBlock(buf, bufW, bufH, x, y, fluidHalf, fluidHalf, packAbgr(r, g, b, 245));
         }
       }
 
@@ -168,7 +230,7 @@ export function ContinuousFlow() {
         const r = mixChannel(180, 238, c);
         const g = mixChannel(215, 255, c);
         const b = mixChannel(195, 232, c);
-        paintBlock(buf, pos[2 * i] | 0, pos[2 * i + 1] | 0, 1, 0, packAbgr(r, g, b, Math.round(130 + 115 * c)));
+        paintBlock(buf, bufW, bufH, (pos[2 * i] * sx) | 0, (pos[2 * i + 1] * sy) | 0, gasLo, gasHi, packAbgr(r, g, b, Math.round(130 + 115 * c)));
       }
 
       ctx.putImageData(img, 0, 0);
@@ -183,12 +245,20 @@ export function ContinuousFlow() {
     const start = () => {
       if (stopped) return;
       if (!Module._pvfs_new_sim) { timer = setTimeout(start, 30); return; }
-      simulation = new FlowSimulation(model);
+      const cur = surfaceRef.current;
+      simulation = new FlowSimulation(model, cur?.width ?? FLOW_WIDTH, cur?.height ?? FLOW_HEIGHT);
+      simRef.current = simulation;
       setIntegrity(100);
       frame = requestAnimationFrame(draw);
     };
     start();
-    return () => { stopped = true; clearTimeout(timer); cancelAnimationFrame(frame); simulation?.destroy(); };
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      simulation?.destroy();
+      simRef.current = null;
+    };
   }, [model, resetTick]);
 
   const activeModel = MODELS[model];

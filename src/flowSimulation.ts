@@ -28,6 +28,29 @@ export function modelCorrosionPower(intelligence: number): number {
   return 0.35 * Math.pow(6, (intelligence - 38) / 24);
 }
 
+/**
+ * Computes simulation dimensions matching a canvas aspect ratio while keeping
+ * total area near FLOW_WIDTH * FLOW_HEIGHT so kernelRadius, castle lattice
+ * spacing, and particle dynamics stay consistent at any fullscreen resolution.
+ */
+export function flowSimSize(canvasWidth: number, canvasHeight: number): [number, number] {
+  const w = Math.max(1, Math.round(canvasWidth));
+  const h = Math.max(1, Math.round(canvasHeight));
+  if (w === FLOW_WIDTH && h === FLOW_HEIGHT) return [FLOW_WIDTH, FLOW_HEIGHT];
+  const aspect = w / h;
+  const targetArea = FLOW_WIDTH * FLOW_HEIGHT;
+  let simW = Math.round(Math.sqrt(targetArea * aspect));
+  let simH = Math.round(simW / aspect);
+  if (simW < 360) {
+    simW = 360;
+    simH = Math.max(440, Math.round(simW / aspect));
+  } else if (simH < 440) {
+    simH = 440;
+    simW = Math.round(simH * aspect);
+  }
+  return [simW, simH];
+}
+
 // Traced from the supplied castle image, including its window and doorway.
 // Spawned directly as locked, spring-welded solid particles in pvfs2d so the
 // visible silhouette and the corrodible physical geometry are the same particles.
@@ -93,12 +116,22 @@ export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, nu
 export class FlowSimulation {
   private sim: number | null;
   private carry = 0;
+  private simW: number;
+  private simH: number;
+  private castleTop: number;
   readonly initialCastleParticles: number;
 
-  constructor(private readonly model: number) {
+  constructor(private readonly model: number, canvasWidth = FLOW_WIDTH, canvasHeight = FLOW_HEIGHT) {
+    const [simW, simH] = flowSimSize(canvasWidth, canvasHeight);
+    this.simW = simW;
+    this.simH = simH;
+    const offsetX = (simW - FLOW_WIDTH) / 2;
+    const offsetY = (simH - FLOW_HEIGHT) / 2;
+    this.castleTop = 180 + offsetY;
+
     const sim = Module._pvfs_new_sim!(MAX_FLOW_PARTICLES, 6, 12000, 1024);
     this.sim = sim;
-    Module._pvfs_set_sim_size!(sim, FLOW_WIDTH, FLOW_HEIGHT, 0, 0, 1);
+    Module._pvfs_set_sim_size!(sim, simW, simH, 0, 0, 1);
     Module._pvfs_set_max_particles!(sim, MAX_FLOW_PARTICLES);
     Module._pvfs_set_sim_gravity!(sim, 0, 0.16);
     for (let m = 0; m < 5; m++) Module._pvfs_add_material!(sim, 1, 2, 0.25, 0.25);
@@ -124,10 +157,10 @@ export class FlowSimulation {
       castleParticles += Module._pvfs_add_solid_rect?.(
         sim,
         FLOW_MAT_CASTLE,
-        x1 + CASTLE_RECT_INSET,
-        y1 + CASTLE_RECT_INSET,
-        x2 - CASTLE_RECT_INSET,
-        y2 - CASTLE_RECT_INSET,
+        x1 + offsetX + CASTLE_RECT_INSET,
+        y1 + offsetY + CASTLE_RECT_INSET,
+        x2 + offsetX - CASTLE_RECT_INSET,
+        y2 + offsetY - CASTLE_RECT_INSET,
         CASTLE_SPACING_RATIO,
         1,
         0,
@@ -151,6 +184,33 @@ export class FlowSimulation {
   }
 
   get handle(): number | null { return this.sim; }
+  get width(): number { return this.simW; }
+  get height(): number { return this.simH; }
+
+  /**
+   * Resizes the simulation domain to match a new canvas aspect ratio while
+   * keeping the castle centered and preserving all corrosion progress.
+   */
+  resize(canvasWidth: number, canvasHeight: number): void {
+    const sim = this.sim;
+    const [nextW, nextH] = flowSimSize(canvasWidth, canvasHeight);
+    if (nextW === this.simW && nextH === this.simH) return;
+    const dx = (nextW - this.simW) / 2;
+    const dy = (nextH - this.simH) / 2;
+    if (sim !== null) {
+      // Unlock castle particles before shifting so re-locking updates lockedPositions
+      // to the shifted coordinates (detached particles with charge <= unlockCharge
+      // immediately re-unlock in pvfs_step_chemistry before locks apply).
+      const oldRadius = Math.hypot(this.simW, this.simH) + 100;
+      Module._pvfs_unlock_particles_of_material?.(sim, this.simW / 2, this.simH / 2, oldRadius, FLOW_MAT_CASTLE);
+      Module._pvfs_set_sim_size!(sim, nextW, nextH, dx, dy, 0);
+      const newRadius = Math.hypot(nextW, nextH) + 100;
+      Module._pvfs_lock_particles_of_material?.(sim, nextW / 2, nextH / 2, newRadius, FLOW_MAT_CASTLE);
+    }
+    this.simW = nextW;
+    this.simH = nextH;
+    this.castleTop += dy;
+  }
 
   /** Remaining fraction [0, 1] of initial castle structural integrity. */
   getCastleIntegrity(): number {
@@ -173,10 +233,12 @@ export class FlowSimulation {
     this.carry += 95 * rate * dt;
     const n = Math.floor(this.carry);
     this.carry -= n;
-    if (n) Module._pvfs_add_particles_vel!(sim, n, FLOW_MAT_FLUID, 345, 35, 415, 42, 0, 3 * velocity, 0.3);
+    const midX = this.simW / 2;
+    const nozzleY = Math.max(24, this.castleTop - 145);
+    if (n) Module._pvfs_add_particles_vel!(sim, n, FLOW_MAT_FLUID, midX - 35, nozzleY, midX + 35, nozzleY + 7, 0, 3 * velocity, 0.3);
     Module._pvfs_update_sim_before_collisions!(sim, dt * 60);
     Module._pvfs_update_sim_after_collisions!(sim, dt * 60);
-    for (let x = 0; x <= FLOW_WIDTH; x += 150) Module._pvfs_delete_particles!(sim, x, FLOW_HEIGHT + 35, 100);
+    for (let x = 0; x <= this.simW; x += 150) Module._pvfs_delete_particles!(sim, x, this.simH + 35, 100);
   }
 
   destroy(): void {

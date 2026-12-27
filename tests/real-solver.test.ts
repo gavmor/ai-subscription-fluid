@@ -58,3 +58,36 @@ test('real wasm corrosive flow etches castle into sludge and rising fizz bubbles
   assert.ok(fable.integrity < deepseek.integrity, `Fable (${(fable.integrity * 100).toFixed(1)}%) corroded significantly more than DeepSeek (${(deepseek.integrity * 100).toFixed(1)}%)`);
   assert.ok(fast.castleRemaining < fast.initialCastle, `2x speed Hydrogen corroded castle (${fast.initialCastle} -> ${fast.castleRemaining})`);
 });
+
+test('real wasm flow resize preserves corroded castle centered across fullscreen enter and exit', async () => {
+  const m = await createPVFS();
+  Object.assign(globalThis, { Module: m });
+  const flow = new FlowSimulation(8);
+  const castleMeanX = () => {
+    const count = m._pvfs_get_particle_count(flow.handle!);
+    const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(flow.handle!), count * 2);
+    const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
+    let sum = 0, n = 0;
+    for (let i = 0; i < count; i++) if (mats[i] === FLOW_MAT_CASTLE) { sum += pos[2 * i]; n++; }
+    return n ? sum / n : 0;
+  };
+  try {
+    for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
+    const beforeIntegrity = flow.getCastleIntegrity();
+    assert.ok(beforeIntegrity < 1, 'corrosion started before resize');
+
+    flow.resize(1920, 1080);
+    assert.ok(flow.width > 760, `widescreen sim expanded width (${flow.width}x${flow.height})`);
+    for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
+    assert.ok(Math.abs(castleMeanX() - flow.width / 2) < 15, `castle stayed centered in fullscreen (${castleMeanX().toFixed(1)} vs ${(flow.width / 2).toFixed(1)})`);
+    assert.ok(flow.getCastleIntegrity() < beforeIntegrity, 'corrosion continued cleanly after fullscreen resize');
+
+    flow.resize(760, 500);
+    assert.equal(flow.width, 760);
+    assert.equal(flow.height, 500);
+    for (let f = 0; f < 120; f++) flow.step(1 / 60, 1, 1);
+    assert.ok(Math.abs(castleMeanX() - 380) < 15, `castle returned centered after exit (${castleMeanX().toFixed(1)} vs 380)`);
+    assert.equal(m._pvfs_check_finite(flow.handle!), -1);
+    assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0);
+  } finally { flow.destroy(); }
+});

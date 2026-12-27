@@ -41,7 +41,6 @@ body {
 .flow-wrap:fullscreen canvas {
   width: 100vw;
   height: 100vh;
-  object-fit: contain;
   border: 0;
   border-radius: 0;
 }

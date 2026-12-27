@@ -26,6 +26,7 @@ try {
   await click("[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='Continuous flow')");
   await click("[...document.querySelectorAll('.flow-controls button')].find(e=>e.textContent.trim()==='Full screen')");
   assert.equal(await evaluate("document.fullscreenElement?.className"), 'flow-wrap', 'browser did not enter fullscreen');
+  assert.equal(await evaluate("(() => { const c = document.querySelector('.flow-wrap canvas'); return c.width === window.innerWidth && c.height === window.innerHeight; })()"), true, 'fullscreen did not resize canvas buffer to viewport');
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.flow-controls')).display"), 'none', 'page controls must be hidden');
   const text = await evaluate("document.querySelector('.flow-wrap .lil-gui')?.textContent");
   assert(text, 'fullscreen flow menu missing');
@@ -34,6 +35,7 @@ try {
   await click("document.querySelector('.flow-wrap .lil-gui input[type=checkbox]')");
   await click("[...document.querySelectorAll('.flow-wrap .lil-gui button')].find(e=>e.textContent.trim()==='Exit full screen')");
   assert.equal(await evaluate('document.fullscreenElement'), null, 'exit failed');
+  assert.equal(await evaluate("(() => { const c = document.querySelector('.flow-wrap canvas'); return c.width === 760 && c.height === 500; })()"), true, 'exiting fullscreen did not restore 760x500 canvas');
   assert.equal(await evaluate("!!document.querySelector('.flow-wrap .lil-gui')"), false, 'menu not removed');
   assert.equal(await evaluate("document.querySelector('.flow-controls select').value"), '1', 'model not preserved');
   assert.equal(await evaluate("!![...document.querySelectorAll('.flow-controls button')].find(e=>e.textContent.trim()==='Play')"), true, 'running state not preserved');
