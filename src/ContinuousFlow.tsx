@@ -15,6 +15,7 @@ import {
   FLOW_WIDTH,
   FlowSimulation,
   modelCorrosionPower,
+  type QuotaStatus,
 } from './flowSimulation';
 import { flowModelsParser, flowRateParser, flowVelocityParser } from './searchParams';
 
@@ -53,6 +54,35 @@ function paintBlock(
   }
 }
 
+function paintNozzleLip(
+  buf: Uint32Array,
+  bufW: number,
+  bufH: number,
+  clipMinX: number,
+  clipMaxX: number,
+  cx: number,
+  isCooldown: boolean,
+  activePx: number,
+  closedPx: number,
+): void {
+  const x0 = Math.max(clipMinX, cx - 35);
+  const x1 = Math.min(clipMaxX - 1, cx + 34);
+  const y0 = Math.max(0, CASTLE_NOZZLE_TOP - 6);
+  const y1 = Math.min(bufH - 1, CASTLE_NOZZLE_TOP - 3);
+  if (x0 > x1 || y0 > y1) return;
+  for (let y = y0; y <= y1; y++) {
+    const row = y * bufW;
+    if (!isCooldown) {
+      for (let x = x0; x <= x1; x++) buf[row + x] = activePx;
+    } else if (y === y0 || y === y1) {
+      for (let x = x0; x <= x1; x++) buf[row + x] = closedPx;
+    } else {
+      buf[row + x0] = closedPx;
+      buf[row + x1] = closedPx;
+    }
+  }
+}
+
 interface LanePalette {
   fluidR: number;
   fluidG: number;
@@ -60,8 +90,27 @@ interface LanePalette {
   spentR: number;
   spentG: number;
   spentB: number;
+  activePx: number;
   spentPx: number;
   color: string;
+}
+
+interface LaneHud {
+  integrity: number;
+  quota: QuotaStatus;
+}
+
+function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
+  return laneModels.map((idx) => ({
+    integrity: 100,
+    quota: {
+      state: MODELS[idx]?.payAsYouGo ? 'payg' : 'pouring',
+      barFraction: 1,
+      cooldownRemaining: 0,
+      cycle: 1,
+      emittedTotal: 0,
+    },
+  }));
 }
 
 function makePalette(modelIdx: number): LanePalette {
@@ -77,6 +126,7 @@ function makePalette(modelIdx: number): LanePalette {
     spentR,
     spentG,
     spentB,
+    activePx: packAbgr(fluidR, fluidG, fluidB, 240),
     spentPx: packAbgr(spentR, spentG, spentB, 215),
     color,
   };
@@ -100,6 +150,7 @@ export function ContinuousFlow() {
   const [resetTick, setResetTick] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [laneHuds, setLaneHuds] = useState<LaneHud[]>(() => initialLaneHuds(models));
   const values = useRef({ rate, velocity, running });
   values.current = { rate, velocity, running };
 
@@ -188,7 +239,8 @@ export function ContinuousFlow() {
     const laneModels: readonly number[] = [m0, m1, m2];
     const palettes = laneModels.map(makePalette);
     const sludgePx = packAbgr(78, 72, 54, 240);
-    const integrities = [100, 100, 100];
+    const closedNozzlePx = packAbgr(128, 128, 128, 115);
+    setLaneHuds(initialLaneHuds(laneModels));
 
     let frame = 0, last = 0, lastHud = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -206,13 +258,20 @@ export function ContinuousFlow() {
       const { width: bufW, height: bufH, img, buf } = surface;
       buf.fill(0);
 
-      const updateHud = !lastHud || now - lastHud >= 250;
+      const updateHud = !lastHud || now - lastHud >= 100;
       if (updateHud) lastHud = now;
+      const nextHuds: LaneHud[] | null = updateHud ? [] : null;
 
       for (let lane = 0; lane < FLOW_LANES; lane++) {
         const simulation = simulations[lane];
         if (v.running) simulation.step(dt, v.rate, v.velocity);
-        if (updateHud) integrities[lane] = Math.round(simulation.getCastleIntegrity() * 100);
+        const quota = simulation.getQuotaStatus();
+        if (nextHuds) {
+          nextHuds.push({
+            integrity: Math.round(simulation.getCastleIntegrity() * 100),
+            quota,
+          });
+        }
 
         const sim = simulation.handle!;
         const count = Module._pvfs_get_particle_count!(sim);
@@ -227,6 +286,19 @@ export function ContinuousFlow() {
         // 1:1 screen pixels centered in the lane (no stretching).
         const offsetX = xStart + Math.floor((laneW - simulation.width) / 2);
         const pal = palettes[lane];
+
+        // Paint nozzle aperture directly into the ImageData buffer (no post-putImageData vector draws).
+        paintNozzleLip(
+          buf,
+          bufW,
+          bufH,
+          xStart,
+          xEnd,
+          offsetX + Math.round(simulation.width / 2),
+          quota.state === 'cooldown',
+          pal.activePx,
+          closedNozzlePx,
+        );
 
         // Pass 1: castle solids (crisp 4x4 stone blocks)
         for (let i = 0; i < count; i++) {
@@ -281,76 +353,7 @@ export function ContinuousFlow() {
       }
 
       ctx.putImageData(img, 0, 0);
-
-      // Lane dividers, per-lane headers, quota/cooldown gauges, and nozzle lips
-      const fontSize = Math.max(11, Math.min(14, Math.round(bufW / 72)));
-      const subFontSize = Math.max(10, fontSize - 2);
-      const statusFontSize = Math.max(9, fontSize - 2);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      for (let lane = 0; lane < FLOW_LANES; lane++) {
-        const xStart = Math.floor((lane * bufW) / FLOW_LANES);
-        const xEnd = Math.floor(((lane + 1) * bufW) / FLOW_LANES);
-        const laneW = xEnd - xStart;
-        if (lane > 0) {
-          ctx.fillStyle = 'rgba(136, 136, 136, 0.28)';
-          ctx.fillRect(xStart, 0, 1, bufH);
-        }
-        const mod = MODELS[laneModels[lane]];
-        const pwr = modelCorrosionPower(mod.intelligence);
-        const quota = simulations[lane].getQuotaStatus();
-        const cx = (xStart + xEnd) / 2;
-
-        // Line 1: Model name + plan
-        ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = mod.color;
-        ctx.fillText(`${mod.name} · ${mod.plan}`, cx, 6);
-
-        // Line 2: Intelligence, corrosion multiplier, remaining castle integrity
-        ctx.font = `500 ${subFontSize}px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = 'rgba(128, 128, 128, 0.92)';
-        const line2Y = 8 + fontSize;
-        ctx.fillText(`intel ${mod.intelligence} · ${pwr.toFixed(2)}× · castle ${integrities[lane]}%`, cx, line2Y);
-
-        // Quota / cooldown progress bar
-        const barW = Math.min(156, Math.max(88, laneW - 56));
-        const barH = 5;
-        const barX = Math.round(cx - barW / 2);
-        const barY = line2Y + subFontSize + 5;
-        ctx.fillStyle = 'rgba(128, 128, 128, 0.22)';
-        ctx.fillRect(barX, barY, barW, barH);
-        const fillW = Math.round(barW * quota.barFraction);
-        const isCooldown = quota.state === 'cooldown';
-        ctx.fillStyle = isCooldown ? '#d97706' : mod.color;
-        if (fillW > 0) ctx.fillRect(barX, barY, fillW, barH);
-
-        // Status label
-        ctx.font = `600 ${statusFontSize}px system-ui, -apple-system, sans-serif`;
-        const statusY = barY + barH + 3;
-        if (quota.state === 'payg') {
-          ctx.fillStyle = mod.color;
-          ctx.fillText('PAYG · NO CAP', cx, statusY);
-        } else if (quota.state === 'pouring') {
-          ctx.fillStyle = mod.color;
-          ctx.fillText(`POURING · ${Math.round(quota.barFraction * 100)}%`, cx, statusY);
-        } else {
-          ctx.fillStyle = '#d97706';
-          ctx.fillText(`COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`, cx, statusY);
-        }
-
-        // Nozzle aperture right above particle spawn
-        const nozzleW = 70;
-        const nozzleX = Math.round(cx - nozzleW / 2);
-        const nozzleY = CASTLE_NOZZLE_TOP - 6;
-        if (isCooldown) {
-          ctx.strokeStyle = 'rgba(128, 128, 128, 0.42)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(nozzleX + 0.5, nozzleY + 0.5, nozzleW - 1, 3);
-        } else {
-          ctx.fillStyle = mod.color;
-          ctx.fillRect(nozzleX, nozzleY, nozzleW, 4);
-        }
-      }
+      if (nextHuds) setLaneHuds(nextHuds);
 
       frame = requestAnimationFrame(draw);
     };
@@ -382,7 +385,36 @@ export function ContinuousFlow() {
       Three models pour their per-dollar quota side-by-side over identical castles: subscriptions burst until capped then cool down, pay-as-you-go streams steadily, and corrosion power rises exponentially with intelligence.
     </div>
     <div class="flow-wrap" ref={wrap}>
-      <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding identical castles" />
+      <div class="flow-stage">
+        <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Three model streams pouring under usage quotas and corroding identical castles" />
+        <div class="flow-lanes-overlay" aria-hidden="true">
+          {[0, 1, 2].map((lane) => {
+            const mod = MODELS[models[lane]];
+            const pwr = modelCorrosionPower(mod.intelligence);
+            const hud = laneHuds[lane] ?? initialLaneHuds(models)[lane];
+            const isCooldown = hud.quota.state === 'cooldown';
+            const accent = isCooldown ? '#d97706' : mod.color;
+            const statusText = hud.quota.state === 'payg'
+              ? 'PAYG · NO CAP'
+              : hud.quota.state === 'pouring'
+                ? `POURING · ${Math.round(hud.quota.barFraction * 100)}%`
+                : `COOLDOWN ${hud.quota.cooldownRemaining.toFixed(1)}s`;
+            return (
+              <div class="flow-lane-hud" key={lane}>
+                <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
+                <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · castle {hud.integrity}%</div>
+                <div class="flow-quota-track">
+                  <div
+                    class="flow-quota-fill"
+                    style={{ width: `${(hud.quota.barFraction * 100).toFixed(1)}%`, background: accent }}
+                  />
+                </div>
+                <div class="flow-lane-status" style={{ color: accent }}>{statusText}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <div class="gui-host" ref={guiHost} />
       <div class="controls flow-controls">
         {[0, 1, 2].map((lane) => (
