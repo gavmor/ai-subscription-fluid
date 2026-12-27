@@ -2,7 +2,10 @@ import { MODELS } from './data';
 
 export const FLOW_WIDTH = 760;
 export const FLOW_HEIGHT = 500;
+export const FLOW_LANES = 3;
+export const LANE_SIM_AREA = 220_000;
 export const MAX_FLOW_PARTICLES = 6000;
+export const DEFAULT_FLOW_MODELS: readonly [number, number, number] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
 
 export const FLOW_MAT_FLUID = 0;
 export const FLOW_MAT_CASTLE = 1;
@@ -16,8 +19,8 @@ const CORROSION_STOICH = 1.05;
 const CORROSION_GAS_CHANCE = 0.28;
 const CORROSION_FIZZ_IMPULSE = 0.025;
 const CASTLE_RECT_INSET = 1.1;
-const CASTLE_SPACING_RATIO = 0.5;
-const CASTLE_SPRING_RADIUS = 0.68;
+const CASTLE_SPACING_RATIO = 0.62;
+const CASTLE_SPRING_RADIUS = 0.78;
 
 /**
  * Corrosion power rises exponentially with Artificial Analysis Intelligence
@@ -29,24 +32,34 @@ export function modelCorrosionPower(intelligence: number): number {
 }
 
 /**
- * Computes simulation dimensions matching a canvas aspect ratio while keeping
- * total area near FLOW_WIDTH * FLOW_HEIGHT so kernelRadius, castle lattice
- * spacing, and particle dynamics stay consistent at any fullscreen resolution.
+ * Computes simulation dimensions matching a lane/canvas aspect ratio while keeping
+ * total area near `targetArea` so kernelRadius, castle lattice spacing, and
+ * particle dynamics stay consistent across card and fullscreen viewports.
  */
-export function flowSimSize(canvasWidth: number, canvasHeight: number): [number, number] {
+export function flowSimSize(
+  canvasWidth: number,
+  canvasHeight: number,
+  targetArea = FLOW_WIDTH * FLOW_HEIGHT,
+): [number, number] {
   const w = Math.max(1, Math.round(canvasWidth));
   const h = Math.max(1, Math.round(canvasHeight));
-  if (w === FLOW_WIDTH && h === FLOW_HEIGHT) return [FLOW_WIDTH, FLOW_HEIGHT];
+  if (w === FLOW_WIDTH && h === FLOW_HEIGHT && targetArea === FLOW_WIDTH * FLOW_HEIGHT) {
+    return [FLOW_WIDTH, FLOW_HEIGHT];
+  }
   const aspect = w / h;
-  const targetArea = FLOW_WIDTH * FLOW_HEIGHT;
   let simW = Math.round(Math.sqrt(targetArea * aspect));
   let simH = Math.round(simW / aspect);
-  if (simW < 360) {
-    simW = 360;
-    simH = Math.max(440, Math.round(simW / aspect));
+  const minW = targetArea < 300_000 ? 250 : 360;
+  const maxH = targetArea < 300_000 ? 780 : 960;
+  if (simW < minW) {
+    simW = minW;
+    simH = Math.min(maxH, Math.max(440, Math.round(simW / aspect)));
   } else if (simH < 440) {
     simH = 440;
     simW = Math.round(simH * aspect);
+  } else if (simH > maxH) {
+    simH = maxH;
+    simW = Math.max(minW, Math.round(simH * aspect));
   }
   return [simW, simH];
 }
@@ -112,17 +125,24 @@ export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, nu
   return rects;
 })();
 
-/** A bounded once-through simulation for one selected model corroding the castle. */
+/** A bounded once-through simulation for one selected model corroding a castle. */
 export class FlowSimulation {
   private sim: number | null;
   private carry = 0;
   private simW: number;
   private simH: number;
   private castleTop: number;
+  private readonly targetArea: number;
   readonly initialCastleParticles: number;
 
-  constructor(private readonly model: number, canvasWidth = FLOW_WIDTH, canvasHeight = FLOW_HEIGHT) {
-    const [simW, simH] = flowSimSize(canvasWidth, canvasHeight);
+  constructor(
+    private readonly model: number,
+    canvasWidth = FLOW_WIDTH,
+    canvasHeight = FLOW_HEIGHT,
+    targetArea = FLOW_WIDTH * FLOW_HEIGHT,
+  ) {
+    this.targetArea = targetArea;
+    const [simW, simH] = flowSimSize(canvasWidth, canvasHeight, targetArea);
     this.simW = simW;
     this.simH = simH;
     const offsetX = (simW - FLOW_WIDTH) / 2;
@@ -188,12 +208,12 @@ export class FlowSimulation {
   get height(): number { return this.simH; }
 
   /**
-   * Resizes the simulation domain to match a new canvas aspect ratio while
+   * Resizes the simulation domain to match a new lane/canvas aspect ratio while
    * keeping the castle centered and preserving all corrosion progress.
    */
   resize(canvasWidth: number, canvasHeight: number): void {
     const sim = this.sim;
-    const [nextW, nextH] = flowSimSize(canvasWidth, canvasHeight);
+    const [nextW, nextH] = flowSimSize(canvasWidth, canvasHeight, this.targetArea);
     if (nextW === this.simW && nextH === this.simH) return;
     const dx = (nextW - this.simW) / 2;
     const dy = (nextH - this.simH) / 2;

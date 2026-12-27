@@ -2,10 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import createPVFS from 'liquid-layers-wasm';
 import {
+  DEFAULT_FLOW_MODELS,
+  FLOW_LANES,
   FLOW_MAT_CASTLE,
   FLOW_MAT_GAS,
   FLOW_MAT_SLUDGE,
+  FLOW_WIDTH,
+  FLOW_HEIGHT,
   FlowSimulation,
+  LANE_SIM_AREA,
   MAX_FLOW_PARTICLES,
 } from '../src/flowSimulation.ts';
 
@@ -90,4 +95,30 @@ test('real wasm flow resize preserves corroded castle centered across fullscreen
     assert.equal(m._pvfs_check_finite(flow.handle!), -1);
     assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0);
   } finally { flow.destroy(); }
+});
+
+test('three side-by-side comparison lanes run independently and rank corrosion by intelligence', async () => {
+  const m = await createPVFS();
+  Object.assign(globalThis, { Module: m });
+  const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
+  const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT, LANE_SIM_AREA));
+  try {
+    for (let f = 0; f < 300; f++) {
+      for (const lane of lanes) lane.step(1 / 60, 1, 1);
+    }
+    const fsLaneW = Math.floor(1920 / FLOW_LANES);
+    for (const lane of lanes) lane.resize(fsLaneW, 1080);
+    for (let f = 0; f < 240; f++) {
+      for (const lane of lanes) lane.step(1 / 60, 1, 1);
+    }
+    const [deepseekInt, hydrogenInt, fableInt] = lanes.map((l) => l.getCastleIntegrity());
+    assert.ok(fableInt < hydrogenInt && hydrogenInt < deepseekInt,
+      `expected monotonic corrosion by intelligence: DeepSeek ${(deepseekInt * 100).toFixed(1)}% > Hydrogen ${(hydrogenInt * 100).toFixed(1)}% > Fable ${(fableInt * 100).toFixed(1)}%`);
+    for (const lane of lanes) {
+      assert.equal(m._pvfs_check_finite(lane.handle!), -1);
+      assert.equal(m._pvfs_get_dropped_count(lane.handle!), 0);
+    }
+  } finally {
+    for (const lane of lanes) lane.destroy();
+  }
 });
