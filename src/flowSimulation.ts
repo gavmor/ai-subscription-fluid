@@ -7,7 +7,6 @@ import {
   FLOW_MAT_SLUDGE,
   FLOW_MAT_SPENT,
   FLOW_MAT_STONE,
-  FLOW_SOLID_MATERIALS,
   OBSTACLE_MATERIALS,
   buildObstacleRects,
   type CompositionId,
@@ -58,11 +57,11 @@ export const CASTLE_NOZZLE_TOP = 72;
 
 const FLOW_MAT_EVAPORATE = -2;
 const BASE_CORROSION_RATE = 0.085;
-/** Small inset prevents duplicate particles on shared rect edges without leaving porous seams. */
-const CASTLE_RECT_INSET = 0.45;
 const CASTLE_TARGET_SPACING_PX = 2.85;
 const CASTLE_BOTTOM_MARGIN = 45;
 const CASTLE_BASE_BOTTOM = 180 + 43 * 5; // 395
+export const FLOW_SOLID_MASK = (1 << FLOW_MAT_PLASTER) | (1 << FLOW_MAT_STONE) | (1 << FLOW_MAT_BONE);
+export const FLOW_DRAIN_MASK = (1 << FLOW_MAT_FLUID) | (1 << FLOW_MAT_SPENT) | (1 << FLOW_MAT_SLUDGE);
 
 /** Default composite castle rects (kept exported for tests and direct inspection). */
 export const FLOW_OBSTACLE_RECTS = buildObstacleRects('castle', 'native');
@@ -200,25 +199,27 @@ export class FlowSimulation {
     const rects = buildObstacleRects(obstacleId, compositionId);
     let castleParticles = 0;
     for (const [x1, y1, x2, y2, mat] of rects) {
-      const added = Module._pvfs_add_solid_rect?.(
+      const added = Module._pvfs_add_solid_rect_aligned?.(
         sim,
         mat,
-        x1 + offsetX + CASTLE_RECT_INSET,
-        y1 + offsetY + CASTLE_RECT_INSET,
-        x2 + offsetX - CASTLE_RECT_INSET,
-        y2 + offsetY - CASTLE_RECT_INSET,
+        x1 + offsetX,
+        y1 + offsetY,
+        x2 + offsetX,
+        y2 + offsetY,
         spacingRatio,
         1,
         0,
+        offsetX,
+        offsetY,
       ) ?? 0;
       castleParticles += added;
       this.initialByMaterial[mat] = (this.initialByMaterial[mat] ?? 0) + added;
     }
     this.initialCastleParticles = castleParticles;
 
+    Module._pvfs_build_springs_mask?.(sim, FLOW_SOLID_MASK, springRadius);
     const baseRate = BASE_CORROSION_RATE * modelCorrosionPower(modelInfo.intelligence);
     for (const spec of OBSTACLE_MATERIALS) {
-      Module._pvfs_build_springs?.(sim, spec.id, springRadius);
       Module._pvfs_set_reaction?.(
         sim,
         FLOW_MAT_FLUID,
@@ -282,15 +283,7 @@ export class FlowSimulation {
     const dx = (nextW - this.simW) / 2;
     const dy = nextH - this.simH;
     if (sim !== null) {
-      const oldRadius = Math.hypot(this.simW, this.simH) + 100;
-      for (const mat of FLOW_SOLID_MATERIALS) {
-        Module._pvfs_unlock_particles_of_material?.(sim, this.simW / 2, this.simH / 2, oldRadius, mat);
-      }
       Module._pvfs_set_sim_size!(sim, nextW, nextH, dx, dy, 0);
-      const newRadius = Math.hypot(nextW, nextH) + 100;
-      for (const mat of FLOW_SOLID_MATERIALS) {
-        Module._pvfs_lock_particles_of_material?.(sim, nextW / 2, nextH / 2, newRadius, mat);
-      }
     }
     this.simW = nextW;
     this.simH = nextH;
@@ -390,8 +383,10 @@ export class FlowSimulation {
     }
     Module._pvfs_update_sim_before_collisions!(sim, safeDt * 60);
     Module._pvfs_update_sim_after_collisions!(sim, safeDt * 60);
-    // Drain only runoff along the bottom floor (y >= simH - 8), well below the obstacle plinth (y <= simH - 45).
-    for (let x = 0; x <= this.simW; x += 28) Module._pvfs_delete_particles!(sim, x, this.simH + 20, 28);
+    // Drain only runoff materials along the bottom floor; obstacle solids are excluded by FLOW_DRAIN_MASK.
+    for (let x = 0; x <= this.simW; x += 28) {
+      Module._pvfs_delete_particles_masked!(sim, x, this.simH + 20, 28, FLOW_DRAIN_MASK);
+    }
   }
 
   destroy(): void {

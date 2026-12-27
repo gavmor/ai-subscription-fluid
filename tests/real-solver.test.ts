@@ -93,9 +93,11 @@ test('real wasm flow resize keeps 1:1 pixels, anchors composite castle at bottom
     const count = m._pvfs_get_particle_count(flow.handle!);
     const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(flow.handle!), count * 2);
     const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
+    const charges = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_charges(flow.handle!), count);
     let sumX = 0, maxY = -Infinity, n = 0;
     for (let i = 0; i < count; i++) {
-      if (isSolid(mats[i])) {
+      // Measure intact anchored castle particles (unlocked corroded crumbs < 0.28 fall freely to the floor).
+      if (isSolid(mats[i]) && charges[i] >= 0.28) {
         sumX += pos[2 * i];
         if (pos[2 * i + 1] > maxY) maxY = pos[2 * i + 1];
         n++;
