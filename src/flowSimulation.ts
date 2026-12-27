@@ -45,7 +45,7 @@ export {
 export const FLOW_WIDTH = 760;
 export const FLOW_HEIGHT = 500;
 export const FLOW_LANES = 3;
-export const MAX_FLOW_PARTICLES = 6000;
+export const MAX_FLOW_PARTICLES = 9000;
 export const DEFAULT_FLOW_MODELS: readonly [number, number, number] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
 
 /** Simulated seconds per equal-dollar quota window at 1x speed. */
@@ -57,9 +57,10 @@ export const BURST_PARTICLES_PER_SECOND = 100;
 export const CASTLE_NOZZLE_TOP = 72;
 
 const FLOW_MAT_EVAPORATE = -2;
-const BASE_CORROSION_RATE = 0.05;
-const CASTLE_RECT_INSET = 1.1;
-const CASTLE_TARGET_SPACING_PX = 3.2;
+const BASE_CORROSION_RATE = 0.085;
+/** Small inset prevents duplicate particles on shared rect edges without leaving porous seams. */
+const CASTLE_RECT_INSET = 0.45;
+const CASTLE_TARGET_SPACING_PX = 2.85;
 const CASTLE_BOTTOM_MARGIN = 45;
 const CASTLE_BASE_BOTTOM = 180 + 43 * 5; // 395
 
@@ -173,7 +174,7 @@ export class FlowSimulation {
     Module._pvfs_set_max_particles!(sim, MAX_FLOW_PARTICLES);
     Module._pvfs_set_sim_gravity!(sim, 0, 0.16);
     for (let m = 0; m < 7; m++) Module._pvfs_add_material!(sim, 1, 2, 0.25, 0.25);
-    Module._pvfs_set_parameters!(sim, 7.2, 0.04, 0.14, 2.0, 1.05, 1.35, 1.55, 0.8);
+    Module._pvfs_set_parameters!(sim, 7.2, 0.04, 0.22, 3.2, 1.05, 1.4, 1.55, 0.8);
 
     // Fluid, sludge, spent fluid, and buoyant fizz gas.
     Module._pvfs_set_material_physics?.(sim, FLOW_MAT_FLUID, 1.05, 1.0, 0.1);
@@ -191,9 +192,9 @@ export class FlowSimulation {
       Module._pvfs_set_material_springs?.(sim, spec.id, spec.springStiffness, 0.08, 0.22, spec.springBreakCharge, 0);
     }
 
-    // Keep physical obstacle particle spacing consistent (~3.2 px) regardless of viewport size.
+    // Cap spacingRatio at <= 0.72 * kernelRadius so locked solid walls stay watertight without excessive particle counts.
     const kr = Module._pvfs_get_kernel_radius?.(sim) || 5.0;
-    const spacingRatio = Math.max(0.45, Math.min(0.88, CASTLE_TARGET_SPACING_PX / kr));
+    const spacingRatio = Math.max(0.48, Math.min(0.72, CASTLE_TARGET_SPACING_PX / kr));
     const springRadius = Math.min(0.95, spacingRatio * 1.28);
 
     const rects = buildObstacleRects(obstacleId, compositionId);
@@ -389,7 +390,8 @@ export class FlowSimulation {
     }
     Module._pvfs_update_sim_before_collisions!(sim, safeDt * 60);
     Module._pvfs_update_sim_after_collisions!(sim, safeDt * 60);
-    for (let x = 0; x <= this.simW; x += 150) Module._pvfs_delete_particles!(sim, x, this.simH + 35, 100);
+    // Drain only runoff along the bottom floor (y >= simH - 8), well below the obstacle plinth (y <= simH - 45).
+    for (let x = 0; x <= this.simW; x += 28) Module._pvfs_delete_particles!(sim, x, this.simH + 20, 28);
   }
 
   destroy(): void {

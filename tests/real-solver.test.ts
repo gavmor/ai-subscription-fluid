@@ -65,7 +65,8 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
   const hydro = runModel(0, 660, 2);    // Hydrogen 2x speed stability & differential wear check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
-  assert.ok(fable.integrity < 0.96, `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%)`);
+  assert.ok(fable.integrity < 0.99 && fable.plasterIntegrity < 0.95,
+    `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%, sandstone ${(fable.plasterIntegrity * 100).toFixed(1)}%)`);
   assert.ok(fable.sawSludge, 'dissolved castle formed sludge');
   assert.ok(fable.sawGas, 'reaction nucleated rising gas bubbles');
   assert.ok(fable.sawFlash, 'reaction boundary triggered reactionFlash');
@@ -160,15 +161,15 @@ test('three side-by-side comparison lanes run independently with distinct quota 
   }
 });
 
-test('all six obstacle shapes and soft vs armored compositions run stably in real wasm', async () => {
+test('all six obstacle shapes run stably, vault iron-granite dome is watertight, and soft vs armored contrast is large', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
-  const { OBSTACLE_IDS } = await import('../src/flowSimulation.ts');
+  const { FLOW_MAT_FLUID, FLOW_MAT_SPENT, OBSTACLE_IDS } = await import('../src/flowSimulation.ts');
 
   for (const id of OBSTACLE_IDS) {
     const flow = new FlowSimulation(0, 253, 500, id, 'native');
     try {
-      assert.ok(flow.initialCastleParticles > 300 && flow.initialCastleParticles < 2600,
+      assert.ok(flow.initialCastleParticles > 500 && flow.initialCastleParticles < 4500,
         `${id}: unexpected initial solid particle count ${flow.initialCastleParticles}`);
       for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
       assert.ok(flow.getCastleIntegrity() < 1, `${id}: corrosion progressed`);
@@ -179,16 +180,42 @@ test('all six obstacle shapes and soft vs armored compositions run stably in rea
     }
   }
 
-  // Same shape (vault): soft sandstone erodes much faster than reinforced armor.
+  // Watertightness check: Armored Vault iron-granite dome stops falling fluid from reaching the soft core.
+  const vault = new FlowSimulation(0, 253, 500, 'vault', 'native');
+  try {
+    const offsetY = (500 - 45) - (180 + 43 * 5);
+    let leakedInside = 0;
+    for (let f = 0; f < 300; f++) {
+      vault.step(1 / 60, 1, 1);
+      const count = m._pvfs_get_particle_count(vault.handle!);
+      const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(vault.handle!), count * 2);
+      const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(vault.handle!), count);
+      for (let i = 0; i < count; i++) {
+        if (mats[i] === FLOW_MAT_FLUID || mats[i] === FLOW_MAT_SPENT) {
+          const x = pos[2 * i], y = pos[2 * i + 1];
+          if (x > 91 && x < 161 && y > offsetY + 245 && y < offsetY + 355) leakedInside++;
+        }
+      }
+    }
+    assert.equal(leakedInside, 0, 'zero fluid particles leaked through the watertight iron-granite vault dome');
+    assert.equal(vault.getMaterialIntegrity(FLOW_MAT_PLASTER), 1, 'soft sandstone treasury stayed 100% protected inside vault');
+    assert.ok(vault.getMaterialIntegrity(FLOW_MAT_BONE) > 0.97, 'iron-granite dome stayed >97% intact');
+  } finally {
+    vault.destroy();
+  }
+
+  // Same shape (vault): soft sandstone erodes dramatically faster than reinforced armor.
   const softVault = new FlowSimulation(0, 253, 500, 'vault', 'soft');
   const armoredVault = new FlowSimulation(0, 253, 500, 'vault', 'armored');
   try {
-    for (let f = 0; f < 240; f++) {
+    for (let f = 0; f < 300; f++) {
       softVault.step(1 / 60, 1, 1);
       armoredVault.step(1 / 60, 1, 1);
     }
-    assert.ok(softVault.getCastleIntegrity() < armoredVault.getCastleIntegrity(),
-      `soft vault (${(softVault.getCastleIntegrity() * 100).toFixed(1)}%) eroded faster than armored vault (${(armoredVault.getCastleIntegrity() * 100).toFixed(1)}%)`);
+    const softInt = softVault.getCastleIntegrity();
+    const armoredInt = armoredVault.getCastleIntegrity();
+    assert.ok(armoredInt - softInt > 0.08,
+      `expected exaggerated wear gap: soft vault ${(softInt * 100).toFixed(1)}% vs armored vault ${(armoredInt * 100).toFixed(1)}%`);
   } finally {
     softVault.destroy();
     armoredVault.destroy();
