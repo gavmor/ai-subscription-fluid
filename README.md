@@ -55,9 +55,10 @@ Deployed to GitHub Pages by `.github/workflows/pages.yml` on push to main.
 
 ## Solver
 
-[kotsoft/liquid-layers-wasm](https://github.com/kotsoft/liquid-layers-wasm)
-(pvfs2d, MIT, by Grant Kot), compiled with Emscripten as a single-file
-build (`public/pvfs_single.js`, wasm inlined) and loaded as a classic
-script; `src/pvfs.d.ts` declares its API.
+[gavmor/liquid-layers-wasm](https://github.com/gavmor/liquid-layers-wasm)
+(fork of [kotsoft/liquid-layers-wasm](https://github.com/kotsoft/liquid-layers-wasm),
+pvfs2d, MIT, by Grant Kot), installed via `package.json` as an ES module
+with inlined WASM (`dist/pvfs2d.js`) and generated TypeScript definitions
+(`dist/pvfs2d.d.ts`).
 
 Live: https://www.gavmor.com/ai-subscription-fluid/
