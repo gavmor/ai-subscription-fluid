@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '@mantine/core';
+import GUI from 'lil-gui';
 import { MODELS } from './data';
 import { FLOW_HEIGHT, FLOW_OBSTACLE_RECTS, FLOW_WIDTH, FlowSimulation } from './flowSimulation';
 
 export function ContinuousFlow() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const guiHost = useRef<HTMLDivElement>(null);
   const [model, setModel] = useState(0);
   const [rate, setRate] = useState(1);
   const [velocity, setVelocity] = useState(1);
@@ -19,6 +21,20 @@ export function ContinuousFlow() {
     document.addEventListener('fullscreenchange', change);
     return () => document.removeEventListener('fullscreenchange', change);
   }, []);
+
+  useEffect(() => {
+    if (!fullscreen || !guiHost.current) return;
+    const gui = new GUI({ title: 'Flow controls', container: guiHost.current });
+    const params = { model, rate, velocity, running, 'Exit full screen': () => void document.exitFullscreen() };
+    const models = Object.fromEntries(MODELS.map((item, index) => [item.name, index]));
+    gui.add(params, 'model', models).name('Model').onChange((value: number) => setModel(value));
+    gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => setRate(value));
+    gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => setVelocity(value));
+    gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
+    gui.add(params, 'Exit full screen');
+    if (window.innerWidth < 760 || window.innerHeight < 520) gui.close();
+    return () => gui.destroy();
+  }, [fullscreen]);
 
   useLayoutEffect(() => {
     const el = canvas.current!;
@@ -57,6 +73,7 @@ export function ContinuousFlow() {
     <div class="subtitle">One model at a time flows downward over the castle. Switching models resets the stream; flow and corrosion are not measured predictions.</div>
     <div class="flow-wrap" ref={wrap}>
       <canvas ref={canvas} width={FLOW_WIDTH} height={FLOW_HEIGHT} aria-label="Selected model stream flowing downward over a castle" />
+      <div class="gui-host" ref={guiHost} />
       <div class="controls flow-controls">
         <label>Model <select value={model} onChange={(e) => setModel(Number(e.currentTarget.value))}>{MODELS.map((m, i) => <option value={i}>{m.name}</option>)}</select></label>
         <label>Relative flow rate: {rate.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={rate} onInput={(e) => setRate(Number(e.currentTarget.value))} /></label>
