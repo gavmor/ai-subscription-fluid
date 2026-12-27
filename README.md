@@ -15,7 +15,7 @@ Ten AI models rendered as immiscible fluids in a tank.
   resets the view being left, rather than running two animations at once.
   Continuous flow is an illustrative once-through comparison: the same
   adjustable relative rate and velocity apply to all samples, and grey
-  coupons are identical collision obstacles. Solver particles are emitted
+  chip silhouettes are identical collision obstacles. Solver particles are emitted
   continuously, drained near the outlet, and capped at 6,000; the controls
   adjust emission rate and inlet velocity. It is not a measured corrosion
   or throughput model; no corrosion is calculated.

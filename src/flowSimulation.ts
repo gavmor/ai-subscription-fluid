@@ -6,7 +6,18 @@ export const MAX_FLOW_PARTICLES = 6000;
 export const laneY = (i: number) => 28 + 44 * i;
 export const CONTROL_X = 410;
 
-/** A bounded once-through pvfs simulation; each lane has an identical solid coupon. */
+/** Solid chip silhouette: body and three pins on either side, relative to lane centre. */
+export const FLOW_OBSTACLE_RECTS: readonly (readonly [number, number, number, number])[] = [
+  [CONTROL_X, -12, CONTROL_X + 24, 12],
+  [CONTROL_X - 6, -9, CONTROL_X, -6],
+  [CONTROL_X - 6, -1.5, CONTROL_X, 1.5],
+  [CONTROL_X - 6, 6, CONTROL_X, 9],
+  [CONTROL_X + 24, -9, CONTROL_X + 30, -6],
+  [CONTROL_X + 24, -1.5, CONTROL_X + 30, 1.5],
+  [CONTROL_X + 24, 6, CONTROL_X + 30, 9],
+];
+
+/** A bounded once-through pvfs simulation with identical solid chips. */
 export class FlowSimulation {
   private sim: number | null;
   private carry = MODELS.map(() => 0);
@@ -36,7 +47,9 @@ export class FlowSimulation {
     Module._pvfs_update_sim_before_collisions!(sim, dt * 60);
     for (let i = 0; i < MODELS.length; i++) {
       const y = laneY(i);
-      Module._pvfs_collide_particles_rect!(sim, CONTROL_X, y - 9, CONTROL_X + 8, y + 9);
+      for (const [x1, y1, x2, y2] of FLOW_OBSTACLE_RECTS) {
+        Module._pvfs_collide_particles_rect!(sim, x1, y + y1, x2, y + y2);
+      }
     }
     Module._pvfs_update_sim_after_collisions!(sim, dt * 60);
     for (let i = 0; i < MODELS.length; i++) Module._pvfs_delete_particles!(sim, 680, laneY(i), 32);

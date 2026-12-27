@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FlowSimulation } from '../src/flowSimulation.ts';
+import { FLOW_OBSTACLE_RECTS, FlowSimulation } from '../src/flowSimulation.ts';
 
 test('flow emits each model, collides with controls, drains and stops after destroy', () => {
   const emitted: number[] = [];
@@ -18,7 +18,7 @@ test('flow emits each model, collides with controls, drains and stops after dest
   flow.step(1 / 30, 1, 1);
   assert.deepEqual(emitted, [0,1,2,3,4,5,6,7,8,9]);
   assert.equal(updates, 1);
-  assert.equal(collisions, 10);
+  assert.equal(collisions, 10 * FLOW_OBSTACLE_RECTS.length);
   assert.equal(drains, 10);
   flow.destroy();
   flow.step(1 / 30, 1, 1);

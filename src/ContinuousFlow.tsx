@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '@mantine/core';
 import { MODELS } from './data';
-import { CONTROL_X, FlowSimulation, laneY } from './flowSimulation';
+import { FLOW_OBSTACLE_RECTS, FlowSimulation, laneY } from './flowSimulation';
 
 export function ContinuousFlow() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -30,7 +30,9 @@ export function ContinuousFlow() {
         ctx.fillStyle = model.color;
         ctx.fillText(model.name, 8, y + 4);
         ctx.fillStyle = '#888';
-        ctx.fillRect(CONTROL_X, y - 9, 8, 18);
+        for (const [x1, y1, x2, y2] of FLOW_OBSTACLE_RECTS) {
+          ctx.fillRect(x1, y + y1, x2 - x1, y2 - y1);
+        }
       });
       const sim = simulation.handle!;
       const count = Module._pvfs_get_particle_count!(sim);
@@ -65,6 +67,6 @@ export function ContinuousFlow() {
       <label>Inlet velocity: {velocity.toFixed(1)}× <input type="range" min="0.5" max="2" step="0.1" value={velocity} onInput={(e) => setVelocity(Number(e.currentTarget.value))} /></label>
       <Button variant="default" size="xs" onClick={() => setRunning(!running)}>{running ? 'Pause' : 'Play'}</Button>
     </div>
-    <div class="footnote">Rate controls particle emission; velocity controls the inlet speed. Grey coupons are identical collision obstacles. Corrosion is not modelled.</div>
+    <div class="footnote">Rate controls particle emission; velocity controls the inlet speed. Grey chip silhouettes are identical collision obstacles. Corrosion is not modelled.</div>
   </>;
 }
