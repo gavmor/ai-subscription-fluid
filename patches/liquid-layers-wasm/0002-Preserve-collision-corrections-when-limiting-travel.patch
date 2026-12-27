@@ -1,0 +1,129 @@
+From 800de26e825ad5d42336c7aa914462a2af0a6c35 Mon Sep 17 00:00:00 2001
+From: Gavin Morgan <morgan.gavin@gmail.com>
+Date: Sat, 26 Dec 2026 17:27:19 -0800
+Subject: [PATCH 2/2] Preserve collision corrections when limiting travel
+
+---
+ README.md           |  2 +-
+ src/pvfs.cpp        | 16 +++++++++++++---
+ src/types.h         |  4 ++--
+ test/smoke.test.mjs | 21 ++++++++++++++++++---
+ 4 files changed, 34 insertions(+), 9 deletions(-)
+
+diff --git a/README.md b/README.md
+index 9756874..73cf9fd 100644
+--- a/README.md
++++ b/README.md
+@@ -19,7 +19,7 @@ The entire Release solver compiles to a **~50 KB `.wasm` binary** (with TypeScri
+ - **Static & Moving 2-Way Colliders:** Line segments, circles, AABBs, and rotated boxes with tangential `grip` (drag/spin coupling) and exact 6-float reaction force readouts (`contact weight`, `impulse`, `mean velocity`, `penetration count`).
+ - **Spatial Queries & Fill Grid:** Fast circle/rect aggregate queries (per-material counts, mass-weighted centroid/velocity, bounds, kinetic energy, nearest distance) and native WASM grid bucketing (`pvfs_fill_grid`).
+ - **Batched Command Buffer (`pvfs_run_ops`):** Submit emitters, forces, moving colliders, and queries in a single flat `Float32Array` to eliminate JS↔WASM boundary overhead.
+-- **Numerically Hardened:** Overlap-clamped pairwise push, configurable per-step travel cap (`pvfs_set_max_step`), non-finite particle compaction (`removeNonFinite`), and automated Node smoke + native ASan/UBSan suites.
++- **Numerically Hardened:** Overlap-clamped pairwise push, configurable unconstrained per-step travel cap (`pvfs_set_max_step`), non-finite particle compaction (`removeNonFinite`), and automated Node smoke + native ASan/UBSan suites. Collision corrections may exceed the travel cap to keep particles outside solids.
+ 
+ ---
+ 
+diff --git a/src/pvfs.cpp b/src/pvfs.cpp
+index cacf250..6bfca6b 100644
+--- a/src/pvfs.cpp
++++ b/src/pvfs.cpp
+@@ -593,7 +593,6 @@ void pvfs_update_velocities(pvfs::Simulation *sim, float dt) {
+     f32x4 lenSq = sq + __builtin_shufflevector(sq, sq, 1, 0, 3, 2); // per-particle x^2 + y^2 in both lanes
+     f32x4 scale = lenSq > maxStepSq4 ? maxStep4 / __builtin_elementwise_sqrt(lenSq) : one4;
+     delta *= scale;
+-    pos = prev + delta;
+ 
+     *(f32x4u *)&writePos[2 * i] = pos;
+     *(f32x4u *)&velocities[2 * i] = delta / dt + gravity_dt4;
+@@ -609,7 +608,6 @@ void pvfs_update_velocities(pvfs::Simulation *sim, float dt) {
+     float lenSq = delta[0] * delta[0] + delta[1] * delta[1];
+     if (lenSq > maxStepSq)
+       delta *= maxStep / sqrtf(lenSq);
+-    pos = readPos[i] + delta;
+ 
+     writePos[i] = pos;
+     velocities[i] = delta / dt + gravity_dt;
+@@ -690,7 +688,19 @@ void pvfs_update_sim_before_collisions(pvfs::Simulation *sim, float dt) {
+     sim->hashedBufferId = -1;
+   pvfs_update_hash(sim);
+   pvfs_double_density_relaxation(sim, dt);
+-  // Relaxation moves particles after the hash was built.
++  // Limit unconstrained movement before colliders project particles out of solids.
++  // Collision corrections may exceed this limit; clipping them would undo them.
++  auto &particles = sim->particles;
++  auto &previous = particles.positions[particles.readBufferId];
++  auto &current = particles.positions[1 - particles.readBufferId];
++  const float maxStep = sim->maxStepKernels * sim->kernelRadius;
++  for (size_t i = 0; i < current.size(); ++i) {
++    f32x2 delta = current[i] - previous[i];
++    float lengthSq = delta[0] * delta[0] + delta[1] * delta[1];
++    if (lengthSq > maxStep * maxStep)
++      current[i] = previous[i] + delta * (maxStep / sqrtf(lengthSq));
++  }
++  // Relaxation and the movement cap changed positions after the hash was built.
+   sim->hashedBufferId = -1;
+ }
+ 
+diff --git a/src/types.h b/src/types.h
+index 404d2d2..aee3217 100644
+--- a/src/types.h
++++ b/src/types.h
+@@ -219,8 +219,8 @@ struct Simulation {
+   float gravX = 0.0f;
+   float gravY = 0.0f;
+ 
+-  // Largest distance a particle may travel in one step, in kernel radii. Bounds the
+-  // velocity derived from position deltas so a hard push cannot run away to infinity.
++  // Largest unconstrained distance per step, in kernel radii. Collider corrections
++  // may exceed it; velocity derived from position deltas is capped independently.
+   float maxStepKernels = 4.0f;
+ 
+   // Upper bound on particle count enforced by the add calls; 0 means unlimited.
+diff --git a/test/smoke.test.mjs b/test/smoke.test.mjs
+index 146a553..bc301b1 100644
+--- a/test/smoke.test.mjs
++++ b/test/smoke.test.mjs
+@@ -28,6 +28,20 @@ const kr = sim => M._pvfs_get_kernel_radius(sim);
+ const near2 = (a, b, tol) => Math.abs(a - b) <= tol;
+ const o5 = sim => new Float32Array(M.HEAPF32.buffer, M._pvfs_query_out(sim), 6)[5];
+ 
++// A large collision correction must not be undone by the travel limiter.
++for (const n of [1, 2]) {
++  const sim = newSim();
++  M._pvfs_set_sim_gravity(sim, 0, 0);
++  M._pvfs_set_max_step(sim, 0.1);
++  M._pvfs_add_particles(sim, n, 0, 100, 100, 100, 100);
++  M._pvfs_update_sim_before_collisions(sim, 1);
++  M._pvfs_collide_particles_rect(sim, 90, 90, 110, 110);
++  M._pvfs_update_sim_after_collisions(sim, 1);
++  const pos = positions(sim);
++  check(Array.from({length:n}, (_, i) => !(pos[2*i] > 90 && pos[2*i] < 110 && pos[2*i+1] > 90 && pos[2*i+1] < 110)).every(Boolean), `collision correction survives travel limiter (${n} particles): ${Array.from(pos)}`);
++  M._pvfs_delete_sim(sim);
++}
++
+ // 1. Baseline: settle a pool, nothing dropped.
+ {
+   const sim = newSim();
+@@ -149,15 +163,16 @@ const o5 = sim => new Float32Array(M.HEAPF32.buffer, M._pvfs_query_out(sim), 6)[
+   M._pvfs_delete_sim(sim);
+ }
+ 
+-// 8. Emitter overpressure: 40 particles per step into a 4px box for 400 steps. Old builds flung
+-//    particles hundreds of px in one step; travel must stay under the cap and nothing may NaN.
++// 8. Emitter overpressure without colliders: unconstrained travel stays under the cap.
++//    Collision projections can exceed the cap when needed to leave a solid.
+ {
+   const sim = newSim();
+   let worst = 0;
+   for (let s = 0; s < 400; s++) {
+     for (let m = 0; m < 4; m++) M._pvfs_add_particles(sim, 10, m, 638, 470, 642, 474);
+     const before = positions(sim).slice();
+-    step(sim, 1);
++    M._pvfs_update_sim_before_collisions(sim, 1);
++    M._pvfs_update_sim_after_collisions(sim, 1);
+     const after = positions(sim);
+     const n = Math.min(before.length, after.length) / 2;
+     for (let i = 0; i < n; i++) worst = Math.max(worst, Math.hypot(after[i * 2] - before[i * 2], after[i * 2 + 1] - before[i * 2 + 1]));
+-- 
+2.43.0
+
