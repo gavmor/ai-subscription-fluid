@@ -41,9 +41,11 @@ Ten AI models rendered as immiscible fluids in a tank.
   spigot pours another $1 in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.
-  Full screen hides the page controls — Cream rises, Running, Stir, Reset,
-  and Exit live in the lil-gui menu's Tank folder, above the spigots. The
-  menu starts closed on phone-sized screens.
+  Full screen hides the page controls — Cream rises, Running, Accelerometer,
+  Invert tilt, Stir, Reset, and Exit live in the lil-gui menu's Tank folder,
+  above the spigots (tilting a phone or tablet in full screen steers tank
+  gravity via `react-use`'s `useMotion` + `@mantine/hooks`'s `useOrientation`).
+  The menu starts closed on phone-sized screens.
 
 Caveats: Claude Fable is capped at half of Claude Ultra's weekly pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted

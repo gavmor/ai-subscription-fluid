@@ -50,6 +50,8 @@ export class FluidTank {
   private running: boolean;
   private visible = true;
   private creamRises = false;
+  private gravX = 0;
+  private gravY = 1;
   private substeps = 2;
   private pointer: PointerState | null = null;
   private raf = 0;
@@ -124,6 +126,20 @@ export class FluidTank {
     if (!visible) this.lastFrame = 0;
   }
 
+  /** Sets gravity in pvfs2d units where (0, 1) is 1g straight down. */
+  setGravity(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.gravX = x;
+    this.gravY = y;
+    if (this.sim !== null) {
+      Module._pvfs_set_sim_gravity?.(this.sim, x, y);
+    }
+  }
+
+  resetGravity(): void {
+    this.setGravity(0, 1);
+  }
+
   reset(): void {
     if (this.sim !== null) this.init();
   }
@@ -147,6 +163,7 @@ export class FluidTank {
     this.buf32 = new Uint32Array(this.img.data.buffer);
     if (this.sim !== null) {
       Module._pvfs_set_sim_size!(this.sim, width, height, 0, 0, 0);
+      Module._pvfs_set_sim_gravity?.(this.sim, this.gravX, this.gravY);
       Module._pvfs_move_sim!(this.sim, dx, dy);
     }
   }
@@ -201,6 +218,7 @@ export class FluidTank {
     const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, 10, 12_000, 512);
     this.sim = sim;
     Module._pvfs_set_sim_size!(sim, this.width, this.height, 0, 0, 1);
+    Module._pvfs_set_sim_gravity?.(sim, this.gravX, this.gravY);
     Module._pvfs_set_max_particles!(sim, MAX_PARTICLES);
     for (const d of MODELS) {
       Module._pvfs_add_material!(sim, this.mass(d.intelligence), 2.0, 0.25, 0.25);
