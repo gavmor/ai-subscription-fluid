@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  compositionParser,
   creamRisesParser,
   flowModelsParser,
   flowRateParser,
   flowVelocityParser,
   modeParser,
+  obstacleParser,
 } from '../src/searchParams.ts';
 import { DEFAULT_FLOW_MODELS } from '../src/flowSimulation.ts';
 
@@ -43,4 +45,20 @@ test('flowRateParser and flowVelocityParser clamp to [0.5, 2] at 0.1 resolution'
   assert.equal(flowRateParser.parse('nan'), null);
   assert.equal(flowVelocityParser.parse('1.8'), 1.8);
   assert.equal(flowVelocityParser.serialize(1.5), '1.5');
+});
+
+test('obstacleParser and compositionParser validate presets with castle/native defaults', () => {
+  assert.equal(obstacleParser.defaultValue, 'castle');
+  assert.equal(obstacleParser.parse('vault'), 'vault');
+  assert.equal(obstacleParser.parse('baffles'), 'baffles');
+  assert.equal(obstacleParser.parse('bridge'), 'bridge');
+  assert.equal(obstacleParser.parse('geode'), 'geode');
+  assert.equal(obstacleParser.parse('reef'), 'reef');
+  assert.equal(obstacleParser.parse('pyramid'), null);
+
+  assert.equal(compositionParser.defaultValue, 'native');
+  assert.equal(compositionParser.parse('soft'), 'soft');
+  assert.equal(compositionParser.parse('armored'), 'armored');
+  assert.equal(compositionParser.parse('inverted'), 'inverted');
+  assert.equal(compositionParser.parse('adamantium'), null);
 });

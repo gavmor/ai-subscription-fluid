@@ -16,6 +16,8 @@ import { useQueryState } from 'nuqs';
 import { MODELS } from './data';
 import {
   CASTLE_NOZZLE_TOP,
+  COMPOSITION_BY_ID,
+  COMPOSITION_PRESETS,
   FLOW_HEIGHT,
   FLOW_LANES,
   FLOW_MAT_FLUID,
@@ -24,12 +26,23 @@ import {
   FLOW_MAT_SPENT,
   FLOW_WIDTH,
   FlowSimulation,
+  OBSTACLE_BY_ID,
   OBSTACLE_MATERIALS,
+  OBSTACLE_PRESETS,
   modelCorrosionPower,
+  obstacleMaterialShares,
+  type CompositionId,
+  type ObstacleId,
   type ObstacleMaterialSpec,
   type QuotaStatus,
 } from './flowSimulation';
-import { flowModelsParser, flowRateParser, flowVelocityParser } from './searchParams';
+import {
+  compositionParser,
+  flowModelsParser,
+  flowRateParser,
+  flowVelocityParser,
+  obstacleParser,
+} from './searchParams';
 
 const SOLID_SPEC_BY_MAT: (ObstacleMaterialSpec | undefined)[] = [];
 for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
@@ -37,6 +50,16 @@ for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
 const MODEL_SELECT_DATA = MODELS.map((m, i) => ({
   value: String(i),
   label: `${m.name} (${m.plan})`,
+}));
+
+const OBSTACLE_SELECT_DATA = OBSTACLE_PRESETS.map((p) => ({
+  value: p.id,
+  label: p.label,
+}));
+
+const COMPOSITION_SELECT_DATA = COMPOSITION_PRESETS.map((p) => ({
+  value: p.id,
+  label: p.label,
 }));
 
 const LANE_PRESETS: readonly { label: string; models: readonly [number, number, number] }[] = [
@@ -172,6 +195,8 @@ export function ContinuousFlow() {
   } | null>(null);
 
   const [models, setModels] = useQueryState('models', flowModelsParser);
+  const [obstacle, setObstacle] = useQueryState('obstacle', obstacleParser);
+  const [composition, setComposition] = useQueryState('composition', compositionParser);
   const [rate, setRate] = useQueryState('rate', flowRateParser);
   const [velocity, setVelocity] = useQueryState('velocity', flowVelocityParser);
   const [resetTick, setResetTick] = useState(0);
@@ -248,20 +273,26 @@ export function ContinuousFlow() {
       model0: models[0],
       model1: models[1],
       model2: models[2],
+      obstacle,
+      composition,
       rate,
       velocity,
       running,
-      'Reset castles': () => setResetTick((t) => t + 1),
+      'Reset obstacles': () => setResetTick((t) => t + 1),
       'Exit full screen': () => void document.exitFullscreen(),
     };
     const modelOptions = Object.fromEntries(MODELS.map((item, index) => [item.name, index]));
+    const obstacleOptions = Object.fromEntries(OBSTACLE_PRESETS.map((item) => [item.label, item.id]));
+    const compositionOptions = Object.fromEntries(COMPOSITION_PRESETS.map((item) => [item.label, item.id]));
     gui.add(params, 'model0', modelOptions).name('Model 1').onChange((value: number) => setLaneModel(0, value));
     gui.add(params, 'model1', modelOptions).name('Model 2').onChange((value: number) => setLaneModel(1, value));
     gui.add(params, 'model2', modelOptions).name('Model 3').onChange((value: number) => setLaneModel(2, value));
+    gui.add(params, 'obstacle', obstacleOptions).name('Obstacle').onChange((value: ObstacleId) => void setObstacle(value));
+    gui.add(params, 'composition', compositionOptions).name('Composition').onChange((value: CompositionId) => void setComposition(value));
     gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => void setRate(value));
     gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
-    gui.add(params, 'Reset castles');
+    gui.add(params, 'Reset obstacles');
     gui.add(params, 'Exit full screen');
     if (window.innerWidth < 760 || window.innerHeight < 520) gui.close();
     return () => gui.destroy();
@@ -415,7 +446,7 @@ export function ContinuousFlow() {
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / FLOW_LANES);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h));
+      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };
@@ -427,12 +458,16 @@ export function ContinuousFlow() {
       for (const s of simulations) s.destroy();
       simsRef.current = [null, null, null];
     };
-  }, [m0, m1, m2, resetTick]);
+  }, [m0, m1, m2, obstacle, composition, resetTick]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void wrap.current?.requestFullscreen();
   };
+
+  const activeObstacle = OBSTACLE_BY_ID[obstacle];
+  const activeComposition = COMPOSITION_BY_ID[composition];
+  const materialShares = obstacleMaterialShares(obstacle, composition);
 
   return (
     <Paper withBorder radius="md" p="sm" className="experiment-card">
@@ -442,7 +477,7 @@ export function ContinuousFlow() {
             ref={canvas}
             width={FLOW_WIDTH}
             height={FLOW_HEIGHT}
-            aria-label="Three model streams pouring under usage quotas and corroding composite castles"
+            aria-label={`Three model streams pouring under usage quotas and corroding ${activeObstacle.label.toLowerCase()} obstacles`}
           />
           <div class="flow-lanes-overlay" aria-hidden="true">
             {[0, 1, 2].map((lane) => {
@@ -459,7 +494,7 @@ export function ContinuousFlow() {
               return (
                 <div class="flow-lane-hud" key={lane}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
-                  <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · castle {hud.integrity}%</div>
+                  <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · intact {hud.integrity}%</div>
                   <div class="flow-quota-track">
                     <div
                       class="flow-quota-fill"
@@ -522,6 +557,29 @@ export function ContinuousFlow() {
               })}
             </SimpleGrid>
 
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+              <NativeSelect
+                size="xs"
+                label="Obstacle shape"
+                description={activeObstacle.tagline}
+                value={obstacle}
+                data={OBSTACLE_SELECT_DATA}
+                onChange={(e: { currentTarget: HTMLSelectElement }) =>
+                  void setObstacle(e.currentTarget.value as ObstacleId)
+                }
+              />
+              <NativeSelect
+                size="xs"
+                label="Material composition"
+                description={activeComposition.description}
+                value={composition}
+                data={COMPOSITION_SELECT_DATA}
+                onChange={(e: { currentTarget: HTMLSelectElement }) =>
+                  void setComposition(e.currentTarget.value as CompositionId)
+                }
+              />
+            </SimpleGrid>
+
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <div>
                 <Group justify="space-between" mb={4}>
@@ -559,18 +617,21 @@ export function ContinuousFlow() {
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="sm" wrap="wrap">
-                {OBSTACLE_MATERIALS.map((m) => (
-                  <Group key={m.id} gap={5} wrap="nowrap">
-                    <span class="swatch-square" style={{ background: m.swatchHex }} />
-                    <Text size="xs" c="dimmed">
-                      {m.label} ({m.wearMultiplier}×)
-                    </Text>
-                  </Group>
-                ))}
+                {OBSTACLE_MATERIALS.map((m) => {
+                  const pct = Math.round((materialShares[m.id] ?? 0) * 100);
+                  return (
+                    <Group key={m.id} gap={5} wrap="nowrap">
+                      <span class="swatch-square" style={{ background: m.swatchHex }} />
+                      <Text size="xs" c="dimmed" className="num-cell">
+                        {m.label} ({m.wearMultiplier}× · {pct}%)
+                      </Text>
+                    </Group>
+                  );
+                })}
               </Group>
               <Group gap="xs" wrap="wrap">
                 <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>
-                  Reset castles
+                  Reset
                 </Button>
                 <Button variant="default" size="xs" onClick={() => setRunning(!running)}>
                   {running ? 'Pause' : 'Play'}
