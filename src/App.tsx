@@ -29,7 +29,8 @@ import { MODELS, PROVIDERS, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
-  QUOTA_CYCLE_SECONDS,
+  SESSION_WINDOW_SECONDS,
+  WEEK_WINDOW_SECONDS,
   modelCorrosionPower,
   modelQuota,
 } from './flowSimulation';
@@ -161,15 +162,18 @@ export function App() {
 
             <Text className="prose">
               A static tank shows how much fluid you own, not how it behaves under real workload
-              throttling. Flat-rate subscriptions do not pour smoothly forever: they let you burst
-              at peak throughput until you exhaust a rolling quota window, then shut the nozzle
-              until cooldown expires. Pay-as-you-go APIs behave the opposite way—no cooldown wall,
-              just a steady stream paced by your spend.
+              throttling. Modern AI subscriptions enforce <strong>two-tier quotas</strong>: a{' '}
+              <strong>5-hour rolling session burst cap</strong> (Tier 1) nested inside a{' '}
+              <strong>7-day weekly pool</strong> (Tier 2). You can burst at full throughput inside
+              one session until the 5-hour bar empties, cool down until the next session opens, and
+              repeat—until consecutive heavy sessions drain the 7-day weekly pool and lock the
+              nozzle out until the week resets. Pay-as-you-go APIs behave the opposite way: no
+              session wall and no weekly cap, just a steady stream paced by your spend.
             </Text>
 
             <Text className="prose">
-              To watch volume, cooldowns, and capability interact across different kinds of work,
-              the rig below pits three models side-by-side over configurable{' '}
+              To watch volume, two-tier lockouts, and capability interact across different kinds of
+              work, the rig below pits configurable model lanes side-by-side over{' '}
               <strong>composite obstacles</strong> made of up to three spring-welded materials in{' '}
               <Code>pvfs2d</Code>: soft <strong>sandstone</strong> (<Code>5.5× wear</Code>, melts
               like chalk), medium <strong>cut stone</strong> (<Code>1.0× wear</Code>), and
@@ -187,13 +191,16 @@ export function App() {
               Each fluid&apos;s chemical corrosion power rises exponentially with intelligence on
               the exact same 6× curve (<Code>0.35 × 6^((intel − 38) / 24)</Code>): every drop of
               Fable (<Code>2.10×</Code>) carries six times the bite of DeepSeek (<Code>0.35×</Code>).
-              Yet under a 10-second equal-dollar quota window, Fable&apos;s 50% Ultra cap runs dry
-              in <strong>0.67 seconds</strong>—leaving it idle in cooldown for 9.33 seconds while
-              Hydrogen pours for 7.91 seconds and DeepSeek never stops. Drag directly on the canvas
-              with the <strong>Prompt brush</strong> to steer streams onto a load-bearing joint (
+              Every simulated week runs for <strong>{WEEK_WINDOW_SECONDS} seconds</strong> (six{' '}
+              {SESSION_WINDOW_SECONDS}-second 5-hour sessions) at 1:1 calibrated physics speed. Under
+              that clock, Fable&apos;s 50% Ultra cap drains its entire weekly pool in just two
+              0.7-second bursts—hitting its <strong>7-day weekly cap at 5.7 seconds</strong> and
+              sitting locked out for over 24 seconds while Hydrogen pours across four heavy sessions
+              and DeepSeek never stops. Drag directly on the canvas with the{' '}
+              <strong>Prompt brush</strong> to steer streams onto a load-bearing joint (
               <strong>Focus</strong>), stir pooled acid (<strong>Stir</strong>), or vacuum away
               spent sludge clogging a cavity (<strong>Compact /clear</strong>)—mirrored across all
-              three lanes for a controlled side-by-side comparison.
+              active lanes for a controlled side-by-side comparison.
             </Text>
 
             <ContinuousFlow
@@ -202,11 +209,12 @@ export function App() {
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> Try switching to the <em>Dependency tree (collapsing)</em>{' '}
-              or <em>Keystone arch (collapsing)</em> and dragging the <strong>Focus</strong> brush
-              onto a narrow cut-stone hanger neck. Rather than dissolving a module pixel-by-pixel,
-              severing one load-bearing joint drops the entire suspended block onto the floor—the
-              physical equivalent of targeted architectural prompting vs. brute-force token volume.
+              <strong>Observation:</strong> Watch the dual <strong>5h</strong> and <strong>7d</strong>{' '}
+              bars above each nozzle: Fable drops its 7d bar from 100% to 50% in Session 1, then
+              exhausts the rest in Session 2 and flips red into weekly lockout. Try switching to the{' '}
+              <em>Dependency tree (collapsing)</em> or <em>Keystone arch (collapsing)</em> and
+              dragging the <strong>Focus</strong> brush onto a narrow cut-stone hanger neck—severing
+              one load-bearing joint drops an entire suspended block before your session bar runs dry.
             </Text>
           </Stack>
         </section>
@@ -244,7 +252,7 @@ export function App() {
             </Text>
 
             <Paper withBorder radius="md" p="xs">
-              <Table.ScrollContainer minWidth={640}>
+              <Table.ScrollContainer minWidth={660}>
                 <Table striped highlightOnHover horizontalSpacing="sm" verticalSpacing="xs">
                   <Table.Thead>
                     <Table.Tr>
@@ -254,7 +262,7 @@ export function App() {
                       <Table.Th ta="right">M tok/$</Table.Th>
                       <Table.Th ta="right">Intel v5.1</Table.Th>
                       <Table.Th ta="right">Corrosion</Table.Th>
-                      <Table.Th ta="right">{QUOTA_CYCLE_SECONDS}s Window</Table.Th>
+                      <Table.Th ta="right">{WEEK_WINDOW_SECONDS}s Week (5h · 7d)</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
@@ -289,8 +297,8 @@ export function App() {
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {q.payAsYouGo
-                              ? 'Steady · 0s off'
-                              : `${q.burstDuration.toFixed(1)}s on · ${q.cooldownDuration.toFixed(1)}s off`}
+                              ? 'Steady · no caps'
+                              : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
                           </Table.Td>
                         </Table.Tr>
                       );
@@ -308,8 +316,9 @@ export function App() {
                 subscription pool cannot all realize their maxima simultaneously. The 6×
                 intelligence-to-density/corrosion mapping, three-tier castle hardness (
                 {OBSTACLE_MATERIALS.map((m) => `${m.label.toLowerCase()} ${m.wearMultiplier}×`).join(', ')}
-                ), and 10-second quota cycle are illustrative physical models designed to build
-                intuition, not measured task benchmarks.
+                ), and two-tier {WEEK_WINDOW_SECONDS}-second week (six {SESSION_WINDOW_SECONDS}s
+                sessions) are illustrative physical models designed to build intuition, not measured
+                task benchmarks.
               </Text>
             </Alert>
           </Stack>
@@ -329,11 +338,12 @@ export function App() {
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
               <Paper withBorder radius="md" p="md">
                 <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>01 · Volume vs. Caps</Text>
-                <Title order={4} mb="xs">Abundant mid-tier quota dominates soft work</Title>
+                <Title order={4} mb="xs">Abundant weekly pools dominate soft work</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
-                  Over a full window, Hydrogen (79% duty cycle) and Terra (74%) strip far more
-                  sandstone cladding and cut stone than Fable (7% duty cycle). When work is
-                  volume-bound rather than hardness-bound, cooldown lockouts dominate total output.
+                  Over a full simulated week, Hydrogen (four long sessions) and Terra strip far more
+                  sandstone cladding and cut stone than Fable (two 0.7-second bursts before a 24s
+                  weekly lockout). When work is volume-bound rather than hardness-bound, weekly cap
+                  lockouts dominate total output.
                 </Text>
               </Paper>
 
@@ -342,19 +352,19 @@ export function App() {
                 <Title order={4} mb="xs">Pay-as-you-go never stalls, but deflects off bones</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
                   DeepSeek&apos;s uncapped stream quietly overtakes capped frontier bursts on soft
-                  cladding simply by never entering cooldown—yet its 0.35× potency neutralizes
-                  rapidly once it hits the 0.015×-wear iron-granite skeleton.
+                  cladding simply by never entering session or weekly cooldown—yet its 0.35× potency
+                  neutralizes rapidly once it hits the 0.015×-wear iron-granite skeleton.
                 </Text>
               </Paper>
 
               <Paper withBorder radius="md" p="md">
                 <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>03 · Portfolio Routing</Text>
-                <Title order={4} mb="xs">Reserve scarce frontier bursts for structural bones</Title>
+                <Title order={4} mb="xs">Reserve scarce frontier sessions for structural bones</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
-                  Wasting a 0.67-second frontier burst on soft sandstone buys very little that a
-                  workhorse tier could not already strip. The physical analogy points toward
-                  routing cheap volume at cladding and saving high-potency quota for load-bearing
-                  bones.
+                  Spending both of a frontier plan&apos;s weekly bursts on soft sandstone triggers a
+                  multi-day lockout for work a workhorse tier could already strip. The physical
+                  analogy points toward routing cheap volume at cladding and saving scarce frontier
+                  sessions for load-bearing bones.
                 </Text>
               </Paper>
             </SimpleGrid>

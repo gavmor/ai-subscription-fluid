@@ -126,10 +126,10 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 6px 0;
+  padding: 4px 6px 0;
   min-width: 0;
   text-align: center;
-  gap: 2px;
+  gap: 1.5px;
 }
 
 .flow-brush-ring {
@@ -162,9 +162,9 @@ body {
 }
 
 .flow-lane-title {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
@@ -173,9 +173,9 @@ body {
 }
 
 .flow-lane-meta {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.15;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   max-width: 100%;
@@ -185,24 +185,51 @@ body {
   text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
 }
 
+.flow-quota-bars {
+  width: min(164px, 82%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+.flow-quota-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.flow-quota-tag {
+  flex: none;
+  width: 15px;
+  text-align: right;
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
+}
+
 .flow-quota-track {
-  width: min(156px, 76%);
-  height: 5px;
-  margin-top: 2px;
-  border-radius: 3px;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
   background: rgba(128, 128, 128, 0.22);
   overflow: hidden;
 }
 
 .flow-quota-fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 .flow-lane-status {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg);
@@ -397,21 +424,31 @@ footer a {
   }
 
   .flow-lane-hud {
-    padding: 4px 3px 0;
+    padding: 3px 3px 0;
     gap: 1px;
   }
 
   .flow-lane-title {
-    font-size: 9.5px;
+    font-size: 9px;
   }
 
   .flow-lane-meta,
   .flow-lane-status {
-    font-size: 8.5px;
+    font-size: 8px;
+  }
+
+  .flow-quota-bars {
+    width: min(124px, 86%);
+    gap: 1.5px;
+  }
+
+  .flow-quota-tag {
+    width: 13px;
+    font-size: 7.5px;
   }
 
   .flow-quota-track {
-    height: 4px;
+    height: 3px;
   }
 
   .fs-title {

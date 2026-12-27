@@ -5,7 +5,8 @@ import {
   FLOW_MAT_FLUID,
   FLOW_SOLID_MASK,
   FlowSimulation,
-  QUOTA_CYCLE_SECONDS,
+  SESSION_WINDOW_SECONDS,
+  WEEK_WINDOW_SECONDS,
   modelCorrosionPower,
   modelQuota,
 } from '../src/flowSimulation.ts';
@@ -43,7 +44,7 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
   }
   slowFlow.destroy();
 
-  flow.step(1 / 30, 1, 1);
+  flow.step(1 / 30, 1);
   assert.equal(mock.emitted.length, 1);
   assert.equal(mock.emitted[0][1], FLOW_MAT_FLUID);
   assert.equal(mock.emitted[0][6], 0);
@@ -55,66 +56,126 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
     'floor drains only target runoff materials and never obstacle solids');
 
   flow.destroy();
-  flow.step(1 / 30, 1, 1);
+  flow.step(1 / 30, 1);
   assert.equal(mock.getUpdates(), 1);
   assert.equal(mock.getDeleted(), 2);
 });
 
-test('subscription models burst their per-dollar quota, stop emitting during cooldown, and refill on the next cycle', () => {
+test('subscription models enforce 5h session bursts nested inside a 7d weekly cap and refill next week', () => {
   const mock = mockModule();
   const fableSpec = modelQuota(MODELS[8]); // Fable (Ultra, 50% cap)
   const hydroSpec = modelQuota(MODELS[0]); // Hydrogen (Ultra 20x)
   assert.equal(fableSpec.payAsYouGo, false);
-  assert.ok(fableSpec.cooldownDuration > hydroSpec.cooldownDuration, 'Fable spends more time in cooldown than Hydrogen');
-  assert.ok(hydroSpec.cycleParticles > fableSpec.cycleParticles * 10, 'Hydrogen has >10x Fable token quota per dollar');
+  assert.ok(fableSpec.weeklyLockoutDuration > hydroSpec.weeklyLockoutDuration,
+    'Fable spends far more time in weekly lockout than Hydrogen');
+  assert.ok(hydroSpec.weekParticles > fableSpec.weekParticles * 10,
+    'Hydrogen has >10x Fable weekly token quota per dollar');
+  assert.equal(fableSpec.sessionParticles * 2, fableSpec.weekParticles,
+    'Fable 50% session cap drains its weekly pool in exactly 2 sessions');
 
   const flow = new FlowSimulation(8); // Fable
   try {
     assert.equal(flow.getQuotaStatus().state, 'pouring');
-    // Step 1 second (60 frames): Fable bursts all ~67 particles in 0.67s then enters cooldown.
-    for (let f = 0; f < 60; f++) flow.step(1 / 60, 1, 1);
-    const duringCooldown = flow.getQuotaStatus();
-    assert.equal(duringCooldown.state, 'cooldown');
-    assert.equal(duringCooldown.emittedTotal, fableSpec.cycleParticles);
-    assert.ok(duringCooldown.cooldownRemaining > 8 && duringCooldown.cooldownRemaining < 9.5);
+    // Session 1 (t = 0..1s): Fable bursts 100 particles in 0.71s then enters 5h session cooldown.
+    for (let f = 0; f < 60; f++) flow.step(1 / 60, 1);
+    const s1Cooldown = flow.getQuotaStatus();
+    assert.equal(s1Cooldown.state, 'session_cooldown');
+    assert.equal(s1Cooldown.session, 1);
+    assert.equal(s1Cooldown.week, 1);
+    assert.equal(s1Cooldown.emittedTotal, fableSpec.sessionParticles);
+    assert.ok(Math.abs(s1Cooldown.weekFraction - 0.5) < 1e-6, '50% of 7d pool remains after Session 1');
+    assert.ok(s1Cooldown.cooldownRemaining > 3.5 && s1Cooldown.cooldownRemaining <= SESSION_WINDOW_SECONDS);
 
-    // Step 5 more seconds in the middle of cooldown: zero new emissions.
-    const callsBefore = mock.emitted.length;
-    for (let f = 0; f < 300; f++) flow.step(1 / 60, 1, 1);
-    assert.equal(mock.emitted.length, callsBefore, 'no particles emitted during cooldown');
-    assert.equal(flow.getQuotaStatus().state, 'cooldown');
+    // Stay in Session 1 cooldown (t = 1..4.5s): zero emissions.
+    const callsS1 = mock.emitted.length;
+    for (let f = 0; f < 210; f++) flow.step(1 / 60, 1);
+    assert.equal(mock.emitted.length, callsS1, 'no particles emitted during 5h cooldown');
+    assert.equal(flow.getQuotaStatus().state, 'session_cooldown');
 
-    // Finish the 10-second cycle and step slightly into cycle 2: quota refills and pouring resumes.
-    for (let f = 0; f < 250; f++) flow.step(1 / 60, 1, 1);
-    const cycle2 = flow.getQuotaStatus();
-    assert.equal(cycle2.cycle, 2);
-    assert.equal(cycle2.state, 'pouring');
-    assert.ok(cycle2.emittedTotal > fableSpec.cycleParticles, 'pouring resumed after cooldown reset');
+    // Cross into Session 2 and run to t = 6s: Fable bursts its second 50% and hits the 7d weekly cap.
+    for (let f = 0; f < 90; f++) flow.step(1 / 60, 1);
+    const weeklyCap = flow.getQuotaStatus();
+    assert.equal(weeklyCap.state, 'weekly_cap');
+    assert.equal(weeklyCap.session, 2);
+    assert.equal(weeklyCap.week, 1);
+    assert.equal(weeklyCap.sessionFraction, 0);
+    assert.equal(weeklyCap.emittedTotal, fableSpec.weekParticles);
+    assert.ok(weeklyCap.cooldownRemaining > 23 && weeklyCap.cooldownRemaining < 25);
+
+    // Run through Sessions 3..6 (t = 6..29.5s): locked out with zero emissions.
+    const callsLocked = mock.emitted.length;
+    for (let f = 0; f < 1410; f++) flow.step(1 / 60, 1);
+    assert.equal(mock.emitted.length, callsLocked, 'no particles emitted during 7d weekly lockout');
+    assert.equal(flow.getQuotaStatus().state, 'weekly_cap');
+
+    // Cross 30s into Week 2: both tiers reset and pouring resumes.
+    for (let f = 0; f < 45; f++) flow.step(1 / 60, 1);
+    const week2 = flow.getQuotaStatus();
+    assert.equal(week2.week, 2);
+    assert.equal(week2.session, 1);
+    assert.equal(week2.state, 'pouring');
+    assert.ok(week2.emittedTotal > fableSpec.weekParticles, 'pouring resumed after weekly reset');
   } finally {
     flow.destroy();
   }
 });
 
-test('pay-as-you-go models pour steadily across full cycles with zero cooldown', () => {
+test('pay-as-you-go models pour steadily across a full simulated week with zero caps', () => {
   const mock = mockModule();
   const deepseekSpec = modelQuota(MODELS[9]);
   assert.equal(deepseekSpec.payAsYouGo, true);
-  assert.equal(deepseekSpec.cooldownDuration, 0);
+  assert.equal(deepseekSpec.sessionCooldownDuration, 0);
+  assert.equal(deepseekSpec.weeklyLockoutDuration, 0);
 
   const flow = new FlowSimulation(9); // DeepSeek
   try {
-    const frames = QUOTA_CYCLE_SECONDS * 60;
+    const frames = WEEK_WINDOW_SECONDS * 60;
     for (let f = 0; f < frames; f++) {
-      flow.step(1 / 60, 1, 1);
+      flow.step(1 / 60, 1);
       const status = flow.getQuotaStatus();
       assert.equal(status.state, 'payg');
       assert.equal(status.cooldownRemaining, 0);
-      assert.equal(status.barFraction, 1);
+      assert.equal(status.sessionFraction, 1);
+      assert.equal(status.weekFraction, 1);
     }
-    const afterCycle = flow.getQuotaStatus();
-    assert.ok(Math.abs(afterCycle.emittedTotal - deepseekSpec.cycleParticles) <= 1,
-      `expected ~${deepseekSpec.cycleParticles} particles over 1 cycle, got ${afterCycle.emittedTotal}`);
-    assert.ok(mock.emitted.length > 200, 'steady emissions throughout the cycle');
+    const afterWeek = flow.getQuotaStatus();
+    assert.ok(Math.abs(afterWeek.emittedTotal - deepseekSpec.weekParticles) <= 1,
+      `expected ~${deepseekSpec.weekParticles} particles over 1 week, got ${afterWeek.emittedTotal}`);
+    assert.ok(mock.emitted.length > 500, 'steady emissions throughout the week');
+  } finally {
+    flow.destroy();
+  }
+});
+
+test('unspawned particles at solver capacity are refunded back to quota budgets', () => {
+  let allowSpawn = false;
+  Object.assign(globalThis, { Module: {
+    _pvfs_new_sim: () => 1, _pvfs_set_sim_size() {}, _pvfs_set_max_particles() {},
+    _pvfs_set_sim_gravity() {}, _pvfs_add_material() {}, _pvfs_set_parameters() {},
+    _pvfs_set_material_physics() {}, _pvfs_set_material_phase() {}, _pvfs_set_material_springs() {},
+    _pvfs_add_solid_rect_aligned: () => 5, _pvfs_build_springs_mask: () => 1,
+    _pvfs_set_reaction() {},
+    _pvfs_add_particles_vel: (_s: number, count: number) => (allowSpawn ? count : 0),
+    _pvfs_update_sim_before_collisions() {}, _pvfs_update_sim_after_collisions() {},
+    _pvfs_delete_particles_masked() {}, _pvfs_delete_sim() {},
+  } });
+
+  const flow = new FlowSimulation(8); // Fable
+  try {
+    // Blocked at particle cap for 0.5s: neither session nor weekly quota should leak.
+    for (let f = 0; f < 30; f++) flow.step(1 / 60, 1);
+    const blocked = flow.getQuotaStatus();
+    assert.equal(blocked.emittedTotal, 0);
+    assert.equal(blocked.sessionFraction, 1);
+    assert.equal(blocked.weekFraction, 1);
+    assert.equal(blocked.state, 'pouring');
+
+    // Unblock capacity: full Session 1 quota is still available and pours completely.
+    allowSpawn = true;
+    for (let f = 0; f < 60; f++) flow.step(1 / 60, 1);
+    const afterUnblock = flow.getQuotaStatus();
+    assert.equal(afterUnblock.emittedTotal, modelQuota(MODELS[8]).sessionParticles);
+    assert.equal(afterUnblock.state, 'session_cooldown');
   } finally {
     flow.destroy();
   }

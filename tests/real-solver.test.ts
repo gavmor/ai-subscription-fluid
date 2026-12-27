@@ -17,18 +17,19 @@ import {
 
 const isSolid = (m: number) => m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE;
 
-test('real wasm corrosive flow strips soft sandstone faster than hard iron-granite bones under usage quotas', async () => {
+test('real wasm corrosive flow strips soft sandstone faster than hard iron-granite bones under two-tier quotas', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
 
-  const runModel = (modelIdx: number, frames = 660, speed = 1) => {
+  const runModel = (modelIdx: number, frames = 420, velocity = 1) => {
     const flow = new FlowSimulation(modelIdx);
-    let sawGas = false, sawFlash = false, sawSludge = false, sawCooldown = false;
+    let sawGas = false, sawFlash = false, sawSludge = false, sawSessionCooldown = false, sawWeeklyCap = false;
     try {
       for (let frame = 0; frame < frames; frame++) {
-        flow.step(1 / 60, speed, speed);
+        flow.step(1 / 60, velocity);
         const status = flow.getQuotaStatus();
-        if (status.state === 'cooldown') sawCooldown = true;
+        if (status.state === 'session_cooldown') sawSessionCooldown = true;
+        if (status.state === 'weekly_cap') sawWeeklyCap = true;
         const count = m._pvfs_get_particle_count(flow.handle!);
         assert.ok(count > 0 && count <= MAX_FLOW_PARTICLES, `frame ${frame}: invalid particle count ${count}`);
         const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(flow.handle!), count);
@@ -55,14 +56,15 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
         sawGas,
         sawSludge,
         sawFlash,
-        sawCooldown,
+        sawSessionCooldown,
+        sawWeeklyCap,
       };
     } finally { flow.destroy(); }
   };
 
-  const fable = runModel(8, 660, 1);    // Ultra, 50% cap (intel 62, 2.10x, 67p burst -> 9.3s cooldown)
-  const deepseek = runModel(9, 660, 1); // pay-as-you-go API (intel 38, 0.35x, steady uncapped stream)
-  const hydro = runModel(0, 660, 2);    // Hydrogen 2x speed stability & differential wear check
+  const fable = runModel(8, 420, 1);    // Ultra, 50% cap (bursts S1 -> 5h cooldown -> bursts S2 -> 7d weekly cap at 5.7s)
+  const deepseek = runModel(9, 420, 1); // pay-as-you-go API (steady uncapped stream)
+  const hydro = runModel(0, 360, 1.5);  // Hydrogen high jet velocity stability & differential wear check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
   assert.ok(fable.integrity < 0.99 && fable.plasterIntegrity < 0.95,
@@ -70,15 +72,17 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
   assert.ok(fable.sawSludge, 'dissolved castle formed sludge');
   assert.ok(fable.sawGas, 'reaction nucleated rising gas bubbles');
   assert.ok(fable.sawFlash, 'reaction boundary triggered reactionFlash');
-  assert.equal(fable.sawCooldown, true, 'Fable entered cooldown after exhausting its 50% cap burst');
-  assert.equal(fable.status.cycle, 2, 'Fable reached cycle 2 after cooldown finished');
+  assert.equal(fable.sawSessionCooldown, true, 'Fable entered 5h session cooldown after Session 1 burst');
+  assert.equal(fable.sawWeeklyCap, true, 'Fable hit 7d weekly cap after Session 2 burst');
+  assert.equal(fable.status.state, 'weekly_cap');
 
-  assert.equal(deepseek.sawCooldown, false, 'DeepSeek pay-as-you-go never enters cooldown');
+  assert.equal(deepseek.sawSessionCooldown, false, 'DeepSeek pay-as-you-go never enters session cooldown');
+  assert.equal(deepseek.sawWeeklyCap, false, 'DeepSeek pay-as-you-go never hits weekly cap');
   assert.equal(deepseek.status.state, 'payg');
   assert.ok(deepseek.castleRemaining < deepseek.initialCastle, 'DeepSeek corroded castle steadily');
 
-  assert.ok(hydro.castleRemaining < hydro.initialCastle, `2x speed Hydrogen corroded castle (${hydro.initialCastle} -> ${hydro.castleRemaining})`);
-  assert.equal(hydro.sawCooldown, true, 'Hydrogen also hits cooldown at the end of its quota window');
+  assert.ok(hydro.castleRemaining < hydro.initialCastle, `Hydrogen corroded castle (${hydro.initialCastle} -> ${hydro.castleRemaining})`);
+  assert.equal(hydro.sawSessionCooldown, true, 'Hydrogen enters 5h session cooldown after its 4.2s burst');
   assert.ok(hydro.plasterIntegrity < hydro.boneIntegrity,
     `soft sandstone (${(hydro.plasterIntegrity * 100).toFixed(1)}%) eroded significantly faster than hard iron-granite bones (${(hydro.boneIntegrity * 100).toFixed(1)}%)`);
   assert.ok(hydro.stoneIntegrity < hydro.boneIntegrity,
@@ -88,7 +92,7 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
 test('real wasm flow resize keeps 1:1 pixels, anchors composite castle at bottom, and preserves corrosion state', async () => {
   const m = await createPVFS();
   Object.assign(globalThis, { Module: m });
-  const flow = new FlowSimulation(0, 253, 500); // Hydrogen (pours across 7.9s window)
+  const flow = new FlowSimulation(0, 253, 500); // Hydrogen (4.24s burst per 5s session)
   const castleBounds = () => {
     const count = m._pvfs_get_particle_count(flow.handle!);
     const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(flow.handle!), count * 2);
@@ -106,14 +110,14 @@ test('real wasm flow resize keeps 1:1 pixels, anchors composite castle at bottom
     return { meanX: n ? sumX / n : 0, maxY };
   };
   try {
-    for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
+    for (let f = 0; f < 180; f++) flow.step(1 / 60, 1);
     const beforeIntegrity = flow.getCastleIntegrity();
     assert.ok(beforeIntegrity < 1, 'corrosion started before resize');
 
     flow.resize(640, 1080);
     assert.equal(flow.width, 640);
     assert.equal(flow.height, 1080);
-    for (let f = 0; f < 240; f++) flow.step(1 / 60, 1, 1);
+    for (let f = 0; f < 240; f++) flow.step(1 / 60, 1);
     const fsBounds = castleBounds();
     assert.ok(Math.abs(fsBounds.meanX - 320) < 15, `castle centered horizontally (${fsBounds.meanX.toFixed(1)} vs 320)`);
     assert.ok(fsBounds.maxY > 980 && fsBounds.maxY < 1070, `castle anchored near bottom (${fsBounds.maxY.toFixed(1)} in 1080px tall lane)`);
@@ -122,7 +126,7 @@ test('real wasm flow resize keeps 1:1 pixels, anchors composite castle at bottom
     flow.resize(253, 500);
     assert.equal(flow.width, 253);
     assert.equal(flow.height, 500);
-    for (let f = 0; f < 120; f++) flow.step(1 / 60, 1, 1);
+    for (let f = 0; f < 120; f++) flow.step(1 / 60, 1);
     const cardBounds = castleBounds();
     assert.ok(Math.abs(cardBounds.meanX - 126.5) < 15, `castle returned centered (${cardBounds.meanX.toFixed(1)} vs 126.5)`);
     assert.ok(cardBounds.maxY > 400 && cardBounds.maxY < 490, `castle anchored near card bottom (${cardBounds.maxY.toFixed(1)})`);
@@ -137,19 +141,21 @@ test('three side-by-side comparison lanes run independently with distinct quota 
   const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
   const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT));
   try {
-    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Fable is already in cooldown.
+    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Fable is already in 5h cooldown.
     for (let f = 0; f < 180; f++) {
-      for (const lane of lanes) lane.step(1 / 60, 1, 1);
+      for (const lane of lanes) lane.step(1 / 60, 1);
     }
     assert.equal(lanes[0].getQuotaStatus().state, 'payg');
     assert.equal(lanes[1].getQuotaStatus().state, 'pouring');
-    assert.equal(lanes[2].getQuotaStatus().state, 'cooldown');
+    assert.equal(lanes[2].getQuotaStatus().state, 'session_cooldown');
 
     const fsLaneW = Math.floor(1920 / FLOW_LANES);
     for (const lane of lanes) lane.resize(fsLaneW, 1080);
     for (let f = 0; f < 360; f++) {
-      for (const lane of lanes) lane.step(1 / 60, 1, 1);
+      for (const lane of lanes) lane.step(1 / 60, 1);
     }
+    // By t = 9s Fable has exhausted both 50% sessions and entered 7d weekly cap.
+    assert.equal(lanes[2].getQuotaStatus().state, 'weekly_cap');
     const [deepseekInt, hydrogenInt, fableInt] = lanes.map((l) => l.getCastleIntegrity());
     assert.ok(hydrogenInt < fableInt,
       `Hydrogen's larger quota eroded more total castle (${(hydrogenInt * 100).toFixed(1)}%) than capped Fable (${(fableInt * 100).toFixed(1)}%)`);
@@ -173,7 +179,7 @@ test('all six obstacle shapes run stably, vault iron-granite dome is watertight,
     try {
       assert.ok(flow.initialCastleParticles > 500 && flow.initialCastleParticles < 4500,
         `${id}: unexpected initial solid particle count ${flow.initialCastleParticles}`);
-      for (let f = 0; f < 180; f++) flow.step(1 / 60, 1, 1);
+      for (let f = 0; f < 180; f++) flow.step(1 / 60, 1);
       assert.ok(flow.getCastleIntegrity() < 1, `${id}: corrosion progressed`);
       assert.equal(m._pvfs_check_finite(flow.handle!), -1, `${id}: all particles finite`);
       assert.equal(m._pvfs_get_dropped_count(flow.handle!), 0, `${id}: zero NaN drops`);
@@ -188,7 +194,7 @@ test('all six obstacle shapes run stably, vault iron-granite dome is watertight,
     const offsetY = (500 - 45) - (180 + 43 * 5);
     let leakedInside = 0;
     for (let f = 0; f < 300; f++) {
-      vault.step(1 / 60, 1, 1);
+      vault.step(1 / 60, 1);
       const count = m._pvfs_get_particle_count(vault.handle!);
       const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(vault.handle!), count * 2);
       const mats = new Uint8Array(m.HEAPU8.buffer, m._pvfs_get_particle_material_ids(vault.handle!), count);
@@ -211,8 +217,8 @@ test('all six obstacle shapes run stably, vault iron-granite dome is watertight,
   const armoredVault = new FlowSimulation(0, 253, 500, 'vault', 'armored');
   try {
     for (let f = 0; f < 300; f++) {
-      softVault.step(1 / 60, 1, 1);
-      armoredVault.step(1 / 60, 1, 1);
+      softVault.step(1 / 60, 1);
+      armoredVault.step(1 / 60, 1);
     }
     const softInt = softVault.getCastleIntegrity();
     const armoredInt = armoredVault.getCastleIntegrity();
@@ -233,7 +239,7 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
     // Dry stability: 360 frames idle without spontaneous snapping or collapse.
     const dry = new FlowSimulation(0, 253, 500, id, 'native');
     try {
-      for (let f = 0; f < 360; f++) dry.step(1 / 60, 0, 1);
+      for (let f = 0; f < 360; f++) dry.step(1 / 60, 1, false);
       assert.equal(dry.getCastleIntegrity(), 1, `${id}: stays 100% intact when dry`);
       assert.equal(dry.getCollapsedShare(), 0, `${id}: zero dry collapse`);
       assert.equal(m._pvfs_check_finite(dry.handle!), -1, `${id}: dry sim finite`);
@@ -244,7 +250,7 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
     // Wet collapse: corroding the load-bearing joints drops a large share onto the floor.
     const wet = new FlowSimulation(9, 253, 500, id, 'native');
     try {
-      for (let f = 0; f < 600; f++) wet.step(1 / 60, 1.5, 1.2);
+      for (let f = 0; f < 720; f++) wet.step(1 / 60, 1.2);
       assert.ok(wet.getCollapsedShare() > 0.15,
         `${id}: expected >15% structural collapse once joints sever (got ${(wet.getCollapsedShare() * 100).toFixed(1)}%)`);
       assert.ok(wet.getCastleIntegrity() < 0.75,
@@ -261,7 +267,7 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
   try {
     for (let f = 0; f < 180; f++) {
       guided.applyBrush('focus', 66, 230);
-      guided.step(1 / 60, 1, 1);
+      guided.step(1 / 60, 1);
     }
     const count = m._pvfs_get_particle_count(guided.handle!);
     const pos = new Float32Array(m.HEAPF32.buffer, m._pvfs_get_particle_positions(guided.handle!), count * 2);
