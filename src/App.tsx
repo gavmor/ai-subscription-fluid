@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   Alert,
   Anchor,
@@ -16,8 +16,15 @@ import {
   Text,
   Title,
 } from '@mantine/core';
+import { useOrientation } from '@mantine/hooks';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
+import { useMotion } from 'react-use';
+import {
+  accelerometerToGravity,
+  detectMotionPlatform,
+  requestMotionPermission,
+} from './accelerometer';
 import { MODELS, PROVIDERS, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
@@ -98,7 +105,8 @@ export function App() {
               into thin, heavy strata along the floor; cheaper, faster models float on top. Drag
               through the tank to stir the column and watch gravity re-sort it, or flip{' '}
               <strong>Cream rises</strong> to invert density. Enter full screen to pour additional
-              $1 batches from model spigots whose nozzle widths scale inversely with raw API price.
+              $1 batches from model spigots whose nozzle widths scale inversely with raw API price,
+              or tilt your phone/tablet to steer gravity with the accelerometer.
             </Text>
 
             <TankExperiment />
@@ -341,11 +349,47 @@ export function App() {
   );
 }
 
+function TankFullscreenAccelerometer({
+  tankRef,
+  invert,
+}: {
+  tankRef: { current: FluidTank | null };
+  invert: boolean;
+}) {
+  const motion = useMotion();
+  const { angle } = useOrientation({ getInitialValueInEffect: false });
+  const platform = useMemo(() => detectMotionPlatform(), []);
+
+  useEffect(() => {
+    const g = accelerometerToGravity(motion.accelerationIncludingGravity, angle, platform, invert);
+    if (g) tankRef.current?.setGravity(g[0], g[1]);
+  }, [
+    motion.accelerationIncludingGravity.x,
+    motion.accelerationIncludingGravity.y,
+    motion.accelerationIncludingGravity.z,
+    angle,
+    platform,
+    invert,
+  ]);
+
+  useEffect(() => () => {
+    tankRef.current?.resetGravity();
+  }, []);
+
+  return null;
+}
+
 function TankExperiment() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const guiRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [accelEnabled, setAccelEnabled] = useState(true);
+  const [invertAccel, setInvertAccel] = useState(false);
+  const [motionGranted, setMotionGranted] = useState(
+    () => typeof DeviceMotionEvent === 'undefined'
+      || typeof (DeviceMotionEvent as unknown as { requestPermission?: unknown }).requestPermission !== 'function',
+  );
   const tankRef = useRef<FluidTank | null>(null);
   const [creamRises, setCreamRises] = useQueryState('cream', creamRisesParser);
   const [running, setRunning] = useState(
@@ -397,17 +441,34 @@ function TankExperiment() {
         tank.setVisible(true);
         tank.resize(window.innerWidth, window.innerHeight);
       } else {
+        tank.resetGravity();
         tank.resize(TANK_WIDTH, TANK_HEIGHT);
       }
     };
+    const onWindowResize = () => {
+      if (document.fullscreenElement === wrapRef.current) {
+        tankRef.current?.resize(window.innerWidth, window.innerHeight);
+      }
+    };
     document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
+    window.addEventListener('resize', onWindowResize);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      window.removeEventListener('resize', onWindowResize);
+    };
   }, []);
 
   useEffect(() => {
     if (!fullscreen || !guiRef.current) return;
     const gui = new GUI({ title: '$1 spigots', container: guiRef.current });
-    const params = { spent, particles: 0, creamRises, running };
+    const params = {
+      spent,
+      particles: 0,
+      creamRises,
+      running,
+      accelEnabled,
+      invertAccel,
+    };
     gui.add(params, 'spent').name('$ spent').listen().disable();
     gui.add(params, 'particles').name('particles').listen().disable();
     // Main controls live in the menu during full screen; the page
@@ -429,6 +490,23 @@ function TankExperiment() {
         setRunning(value);
         tankRef.current?.setRunning(value);
       });
+    tank
+      .add(params, 'accelEnabled')
+      .name('Accelerometer')
+      .onChange((value: boolean) => {
+        setAccelEnabled(value);
+        if (!value) {
+          tankRef.current?.resetGravity();
+        } else if (!motionGranted) {
+          void requestMotionPermission().then((ok) => {
+            if (ok) setMotionGranted(true);
+          });
+        }
+      });
+    tank
+      .add(params, 'invertAccel')
+      .name('Invert tilt')
+      .onChange((value: boolean) => setInvertAccel(value));
     const tankActions = {
       Stir: () => tankRef.current?.stir(),
       Reset: () => {
@@ -482,8 +560,16 @@ function TankExperiment() {
   }, [headline]);
 
   const toggleFullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void wrapRef.current?.requestFullscreen();
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      if (!motionGranted) {
+        void requestMotionPermission().then((ok) => {
+          if (ok) setMotionGranted(true);
+        });
+      }
+      void wrapRef.current?.requestFullscreen();
+    }
   };
 
   return (
@@ -495,6 +581,9 @@ function TankExperiment() {
           height={TANK_HEIGHT}
           aria-label="Immiscible fluid tank showing $10 of AI inference stratified by intelligence"
         />
+        {fullscreen && accelEnabled && motionGranted && (
+          <TankFullscreenAccelerometer tankRef={tankRef} invert={invertAccel} />
+        )}
         {fullscreen && <div class="fs-title">{headline}</div>}
         {fullscreen && lastPour !== null && (
           <div class="corner-nozzle" aria-hidden="true">
