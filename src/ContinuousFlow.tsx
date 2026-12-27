@@ -6,9 +6,11 @@ import {
   Group,
   NativeSelect,
   Paper,
+  SegmentedControl,
   SimpleGrid,
   Slider,
   Stack,
+  Switch,
   Text,
 } from '@mantine/core';
 import GUI from 'lil-gui';
@@ -18,6 +20,7 @@ import {
   CASTLE_NOZZLE_TOP,
   COMPOSITION_BY_ID,
   COMPOSITION_PRESETS,
+  FLOW_BRUSH_RADIUS,
   FLOW_HEIGHT,
   FLOW_LANES,
   FLOW_MAT_FLUID,
@@ -32,12 +35,14 @@ import {
   modelCorrosionPower,
   obstacleMaterialShares,
   type CompositionId,
+  type FlowBrushMode,
   type ObstacleId,
   type ObstacleMaterialSpec,
   type QuotaStatus,
 } from './flowSimulation';
 import {
   compositionParser,
+  flowBrushParser,
   flowModelsParser,
   flowRateParser,
   flowVelocityParser,
@@ -61,6 +66,18 @@ const COMPOSITION_SELECT_DATA = COMPOSITION_PRESETS.map((p) => ({
   value: p.id,
   label: p.label,
 }));
+
+const BRUSH_OPTIONS: { value: FlowBrushMode; label: string }[] = [
+  { value: 'focus', label: 'Focus (aim)' },
+  { value: 'stir', label: 'Stir (drag)' },
+  { value: 'compact', label: 'Compact (/clear)' },
+];
+
+const BRUSH_HINTS: Record<FlowBrushMode, string> = {
+  focus: 'Hold & drag on the canvas to bend falling streams onto a load-bearing joint or weak seam.',
+  stir: 'Swipe through pooled fluid to sweep and splash it across cavities or baffles.',
+  compact: 'Swipe to vacuum spent fluid & sludge clogging a pit without touching fresh fluid or rock.',
+};
 
 const LANE_PRESETS: readonly { label: string; models: readonly [number, number, number] }[] = [
   { label: 'Default (DeepSeek · Hydrogen · Fable)', models: [9, 0, 8] },
@@ -147,12 +164,29 @@ interface LanePalette {
 
 interface LaneHud {
   integrity: number;
+  collapsed: number;
   quota: QuotaStatus;
+}
+
+interface BrushPointer {
+  active: boolean;
+  lane: number;
+  simX: number;
+  simY: number;
+  vx: number;
+  vy: number;
+  /** CSS percentage position inside a lane box for the DOM reticle overlay. */
+  pctX: number;
+  pctY: number;
+  /** Visual diameter in % of lane width for the DOM reticle overlay. */
+  diamPctW: number;
+  diamPctH: number;
 }
 
 function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
   return laneModels.map((idx) => ({
     integrity: 100,
+    collapsed: 0,
     quota: {
       state: MODELS[idx]?.payAsYouGo ? 'payg' : 'pouring',
       barFraction: 1,
@@ -193,10 +227,25 @@ export function ContinuousFlow() {
     img: ImageData;
     buf: Uint32Array;
   } | null>(null);
+  const pointerRef = useRef<BrushPointer>({
+    active: false,
+    lane: 0,
+    simX: 0,
+    simY: 0,
+    vx: 0,
+    vy: 0,
+    pctX: 50,
+    pctY: 50,
+    diamPctW: 35,
+    diamPctH: 20,
+  });
 
   const [models, setModels] = useQueryState('models', flowModelsParser);
   const [obstacle, setObstacle] = useQueryState('obstacle', obstacleParser);
   const [composition, setComposition] = useQueryState('composition', compositionParser);
+  const [brush, setBrush] = useQueryState('brush', flowBrushParser);
+  const [mirrorBrush, setMirrorBrush] = useState(true);
+  const [reticle, setReticle] = useState<BrushPointer | null>(null);
   const [rate, setRate] = useQueryState('rate', flowRateParser);
   const [velocity, setVelocity] = useQueryState('velocity', flowVelocityParser);
   const [resetTick, setResetTick] = useState(0);
@@ -204,8 +253,8 @@ export function ContinuousFlow() {
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [laneHuds, setLaneHuds] = useState<LaneHud[]>(() => initialLaneHuds(models));
   const inViewportRef = useRef(true);
-  const values = useRef({ rate, velocity, running, fullscreen });
-  values.current = { rate, velocity, running, fullscreen };
+  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush });
+  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush };
 
   useEffect(() => {
     const el = wrap.current;
@@ -226,6 +275,63 @@ export function ContinuousFlow() {
       next[lane] = value;
       return next;
     });
+  };
+
+  const updatePointerFromEvent = (e: PointerEvent, isDown: boolean) => {
+    const el = canvas.current;
+    const surface = surfaceRef.current;
+    if (!el || !surface) return;
+    const rect = el.getBoundingClientRect();
+    if (!(rect.width > 0) || !(rect.height > 0)) return;
+    const bufX = ((e.clientX - rect.left) / rect.width) * surface.width;
+    const bufY = ((e.clientY - rect.top) / rect.height) * surface.height;
+    const lane = Math.max(0, Math.min(FLOW_LANES - 1, Math.floor((bufX / surface.width) * FLOW_LANES)));
+    const xStart = Math.floor((lane * surface.width) / FLOW_LANES);
+    const xEnd = Math.floor(((lane + 1) * surface.width) / FLOW_LANES);
+    const laneW = Math.max(1, xEnd - xStart);
+    const sim = simsRef.current[lane];
+    const simW = sim?.width ?? laneW;
+    const offsetX = xStart + Math.floor((laneW - simW) / 2);
+    const simX = Math.max(0, Math.min(simW, bufX - offsetX));
+    const simY = Math.max(0, Math.min(surface.height, bufY));
+
+    const prev = pointerRef.current;
+    const vx = isDown || !prev.active || prev.lane !== lane ? 0 : (simX - prev.simX) * 0.45;
+    const vy = isDown || !prev.active || prev.lane !== lane ? 0 : (simY - prev.simY) * 0.45;
+    const visualRadius = values.current.brush === 'compact' ? FLOW_BRUSH_RADIUS * 0.72 : FLOW_BRUSH_RADIUS;
+    const next: BrushPointer = {
+      active: true,
+      lane,
+      simX,
+      simY,
+      vx,
+      vy,
+      pctX: ((bufX - xStart) / laneW) * 100,
+      pctY: (bufY / surface.height) * 100,
+      diamPctW: ((visualRadius * 2) / laneW) * 100,
+      diamPctH: ((visualRadius * 2) / surface.height) * 100,
+    };
+    pointerRef.current = next;
+    setReticle(next);
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    canvas.current?.setPointerCapture(e.pointerId);
+    updatePointerFromEvent(e, true);
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!pointerRef.current.active) return;
+    updatePointerFromEvent(e, false);
+  };
+
+  const endPointer = () => {
+    if (!pointerRef.current.active) return;
+    pointerRef.current.active = false;
+    pointerRef.current.vx = 0;
+    pointerRef.current.vy = 0;
+    setReticle(null);
   };
 
   const resizeCanvas = (width: number, height: number) => {
@@ -275,6 +381,8 @@ export function ContinuousFlow() {
       model2: models[2],
       obstacle,
       composition,
+      brush,
+      mirrorBrush,
       rate,
       velocity,
       running,
@@ -284,11 +392,14 @@ export function ContinuousFlow() {
     const modelOptions = Object.fromEntries(MODELS.map((item, index) => [item.name, index]));
     const obstacleOptions = Object.fromEntries(OBSTACLE_PRESETS.map((item) => [item.label, item.id]));
     const compositionOptions = Object.fromEntries(COMPOSITION_PRESETS.map((item) => [item.label, item.id]));
+    const brushOptions = Object.fromEntries(BRUSH_OPTIONS.map((item) => [item.label, item.value]));
     gui.add(params, 'model0', modelOptions).name('Model 1').onChange((value: number) => setLaneModel(0, value));
     gui.add(params, 'model1', modelOptions).name('Model 2').onChange((value: number) => setLaneModel(1, value));
     gui.add(params, 'model2', modelOptions).name('Model 3').onChange((value: number) => setLaneModel(2, value));
     gui.add(params, 'obstacle', obstacleOptions).name('Obstacle').onChange((value: ObstacleId) => void setObstacle(value));
     gui.add(params, 'composition', compositionOptions).name('Composition').onChange((value: CompositionId) => void setComposition(value));
+    gui.add(params, 'brush', brushOptions).name('Brush tool').onChange((value: FlowBrushMode) => void setBrush(value));
+    gui.add(params, 'mirrorBrush').name('Mirror 3 lanes').onChange((value: boolean) => setMirrorBrush(value));
     gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => void setRate(value));
     gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
@@ -340,14 +451,21 @@ export function ContinuousFlow() {
       const updateHud = !lastHud || now - lastHud >= 100;
       if (updateHud) lastHud = now;
       const nextHuds: LaneHud[] | null = updateHud ? [] : null;
+      const ptr = pointerRef.current;
 
       for (let lane = 0; lane < FLOW_LANES; lane++) {
         const simulation = simulations[lane];
-        if (v.running && activeInView) simulation.step(dt, v.rate, v.velocity);
+        if (v.running && activeInView) {
+          if (ptr.active && (v.mirrorBrush || ptr.lane === lane)) {
+            simulation.applyBrush(v.brush, ptr.simX, ptr.simY, ptr.vx, ptr.vy);
+          }
+          simulation.step(dt, v.rate, v.velocity);
+        }
         const quota = simulation.getQuotaStatus();
         if (nextHuds) {
           nextHuds.push({
             integrity: Math.round(simulation.getCastleIntegrity() * 100),
+            collapsed: Math.round(simulation.getCollapsedShare() * 100),
             quota,
           });
         }
@@ -432,6 +550,11 @@ export function ContinuousFlow() {
         }
       }
 
+      if (ptr.active) {
+        ptr.vx *= 0.6;
+        ptr.vy *= 0.6;
+      }
+
       ctx.putImageData(img, 0, 0);
       paintedOnce = true;
       if (nextHuds) setLaneHuds(nextHuds);
@@ -477,7 +600,11 @@ export function ContinuousFlow() {
             ref={canvas}
             width={FLOW_WIDTH}
             height={FLOW_HEIGHT}
-            aria-label={`Three model streams pouring under usage quotas and corroding ${activeObstacle.label.toLowerCase()} obstacles`}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endPointer}
+            onPointerCancel={endPointer}
+            aria-label={`Three model streams pouring under usage quotas and corroding ${activeObstacle.label.toLowerCase()} obstacles. Drag to apply the ${brush} brush.`}
           />
           <div class="flow-lanes-overlay" aria-hidden="true">
             {[0, 1, 2].map((lane) => {
@@ -491,10 +618,14 @@ export function ContinuousFlow() {
                 : hud.quota.state === 'pouring'
                   ? `POURING · ${Math.round(hud.quota.barFraction * 100)}%`
                   : `COOLDOWN ${hud.quota.cooldownRemaining.toFixed(1)}s`;
+              const showRing = reticle !== null && (mirrorBrush || reticle.lane === lane);
+              const metaText = activeObstacle.loadBearing && hud.collapsed > 0
+                ? `intel ${mod.intelligence} · ${pwr.toFixed(2)}× · intact ${hud.integrity}% (${hud.collapsed}% fell)`
+                : `intel ${mod.intelligence} · ${pwr.toFixed(2)}× · intact ${hud.integrity}%`;
               return (
                 <div class="flow-lane-hud" key={lane}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
-                  <div class="flow-lane-meta">intel {mod.intelligence} · {pwr.toFixed(2)}× · intact {hud.integrity}%</div>
+                  <div class="flow-lane-meta">{metaText}</div>
                   <div class="flow-quota-track">
                     <div
                       class="flow-quota-fill"
@@ -502,6 +633,17 @@ export function ContinuousFlow() {
                     />
                   </div>
                   <div class="flow-lane-status" style={{ color: accent }}>{statusText}</div>
+                  {showRing && reticle && (
+                    <div
+                      class={`flow-brush-ring mode-${brush}${reticle.lane !== lane ? ' is-mirrored' : ''}`}
+                      style={{
+                        left: `${reticle.pctX.toFixed(2)}%`,
+                        top: `${reticle.pctY.toFixed(2)}%`,
+                        width: `${reticle.diamPctW.toFixed(2)}%`,
+                        height: `${reticle.diamPctH.toFixed(2)}%`,
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -560,7 +702,14 @@ export function ContinuousFlow() {
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
               <NativeSelect
                 size="xs"
-                label="Obstacle shape"
+                label={
+                  <Group gap={6} wrap="nowrap">
+                    <span>Obstacle shape</span>
+                    {activeObstacle.loadBearing && (
+                      <Badge size="xs" variant="light" color="orange">Load-bearing</Badge>
+                    )}
+                  </Group>
+                }
                 description={activeObstacle.tagline}
                 value={obstacle}
                 data={OBSTACLE_SELECT_DATA}
@@ -579,6 +728,27 @@ export function ContinuousFlow() {
                 }
               />
             </SimpleGrid>
+
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="sm" align="center" wrap="wrap">
+                <Text size="xs" fw={500}>Prompt brush</Text>
+                <SegmentedControl
+                  size="xs"
+                  value={brush}
+                  data={BRUSH_OPTIONS}
+                  onChange={(v: string) => void setBrush(v as FlowBrushMode)}
+                />
+              </Group>
+              <Switch
+                size="xs"
+                label="Mirror brush across 3 lanes"
+                checked={mirrorBrush}
+                onChange={(e: { currentTarget: HTMLInputElement }) => setMirrorBrush(e.currentTarget.checked)}
+              />
+            </Group>
+            <Text size="xs" c="dimmed" mt={-6}>
+              {BRUSH_HINTS[brush]}
+            </Text>
 
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <div>

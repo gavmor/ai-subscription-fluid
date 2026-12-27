@@ -119,3 +119,44 @@ test('pay-as-you-go models pour steadily across full cycles with zero cooldown',
     flow.destroy();
   }
 });
+
+test('applyBrush dispatches focus, clamped stir, and rock-safe compact (/clear) calls', async () => {
+  const { FLOW_COMPACT_MASK } = await import('../src/flowSimulation.ts');
+  const attracts: number[][] = [];
+  const drags: number[][] = [];
+  const deletes: number[][] = [];
+  Object.assign(globalThis, { Module: {
+    _pvfs_new_sim: () => 1, _pvfs_set_sim_size() {}, _pvfs_set_max_particles() {},
+    _pvfs_set_sim_gravity() {}, _pvfs_add_material() {}, _pvfs_set_parameters() {},
+    _pvfs_set_material_physics() {}, _pvfs_set_material_phase() {}, _pvfs_set_material_springs() {},
+    _pvfs_add_solid_rect_aligned: () => 5, _pvfs_build_springs_mask: () => 1,
+    _pvfs_set_reaction() {}, _pvfs_add_particles_vel: () => 1,
+    _pvfs_update_sim_before_collisions() {}, _pvfs_update_sim_after_collisions() {},
+    _pvfs_attract_particles: (_s: number, ...args: number[]) => attracts.push(args),
+    _pvfs_drag_particles: (_s: number, ...args: number[]) => drags.push(args),
+    _pvfs_delete_particles_masked: (_s: number, ...args: number[]) => deletes.push(args),
+    _pvfs_delete_sim() {},
+  } });
+
+  const flow = new FlowSimulation(0);
+  try {
+    flow.applyBrush('focus', 80, 220);
+    assert.equal(attracts.length, 1);
+    assert.equal(attracts[0][0], 80);
+    assert.equal(attracts[0][1], 220);
+    assert.ok(attracts[0][2] > 90 && attracts[0][3] > 0, 'focus brush attracts with wide pull radius');
+
+    flow.applyBrush('stir', 110, 260, 40, -50);
+    assert.equal(drags.length, 1);
+    assert.deepEqual(drags[0].slice(3), [14, -14], 'stir brush clamps extreme pointer velocities');
+
+    flow.applyBrush('compact', 120, 300);
+    assert.equal(deletes.length, 1);
+    const mask = deletes[0][3];
+    assert.equal(mask, FLOW_COMPACT_MASK);
+    assert.equal(mask & FLOW_SOLID_MASK, 0, 'compact brush never deletes obstacle solids');
+    assert.equal(mask & (1 << FLOW_MAT_FLUID), 0, 'compact brush preserves fresh active fluid');
+  } finally {
+    flow.destroy();
+  }
+});

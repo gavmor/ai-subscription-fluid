@@ -3,6 +3,7 @@ import { MODELS } from './data';
 import {
   COMPOSITION_IDS,
   DEFAULT_FLOW_MODELS,
+  FLOW_BRUSH_MODES,
   FLOW_LANES,
   OBSTACLE_IDS,
 } from './flowSimulation';
@@ -63,3 +64,4 @@ export const flowRateParser = createClampedStepParser(0.5, 2).withDefault(1);
 export const flowVelocityParser = createClampedStepParser(0.5, 2).withDefault(1);
 export const obstacleParser = parseAsStringLiteral(OBSTACLE_IDS).withDefault('castle');
 export const compositionParser = parseAsStringLiteral(COMPOSITION_IDS).withDefault('native');
+export const flowBrushParser = parseAsStringLiteral(FLOW_BRUSH_MODES).withDefault('focus');

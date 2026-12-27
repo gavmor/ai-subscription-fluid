@@ -27,6 +27,8 @@ export interface ObstacleMaterialSpec {
   density: number;
   viscosity: number;
   springStiffness: number;
+  springYield: number;
+  springPlasticity: number;
   springBreakCharge: number;
   intactRgb: readonly [number, number, number];
   pittedRgb: readonly [number, number, number];
@@ -44,7 +46,9 @@ export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
     fizzImpulse: 0.042,
     density: 1.2,
     viscosity: 0.88,
-    springStiffness: 0.16,
+    springStiffness: 0.95,
+    springYield: 0.4,
+    springPlasticity: 0.02,
     springBreakCharge: 0.65,
     intactRgb: [227, 203, 157],
     pittedRgb: [124, 92, 54],
@@ -60,7 +64,9 @@ export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
     fizzImpulse: 0.024,
     density: 1.4,
     viscosity: 0.96,
-    springStiffness: 0.38,
+    springStiffness: 1.35,
+    springYield: 0.48,
+    springPlasticity: 0.015,
     springBreakCharge: 0.35,
     intactRgb: [148, 156, 168],
     pittedRgb: [73, 54, 43],
@@ -76,7 +82,9 @@ export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
     fizzImpulse: 0.01,
     density: 1.85,
     viscosity: 1.0,
-    springStiffness: 0.75,
+    springStiffness: 1.6,
+    springYield: 0.52,
+    springPlasticity: 0.01,
     springBreakCharge: 0.15,
     intactRgb: [59, 69, 84],
     pittedRgb: [104, 52, 36],
@@ -84,7 +92,7 @@ export const OBSTACLE_MATERIALS: readonly ObstacleMaterialSpec[] = [
   },
 ];
 
-export const OBSTACLE_IDS = ['castle', 'vault', 'baffles', 'bridge', 'geode', 'reef'] as const;
+export const OBSTACLE_IDS = ['castle', 'vault', 'baffles', 'bridge', 'geode', 'reef', 'deptree', 'keystone'] as const;
 export type ObstacleId = (typeof OBSTACLE_IDS)[number];
 
 export const COMPOSITION_IDS = ['native', 'soft', 'stone', 'armored', 'inverted'] as const;
@@ -134,6 +142,10 @@ export interface ObstaclePreset {
   id: ObstacleId;
   label: string;
   tagline: string;
+  /** True when only root/pier cells are locked and suspended spans are held by cross-material springs. */
+  loadBearing?: boolean;
+  /** Optional cell anchor predicate (x in 0..31, y in 0..41). Omitted => all solid cells are locked. */
+  isAnchor?: (x: number, y: number, ch: ObstacleMaterialCode) => boolean;
   /** 42 rows × 32 cols of '.', 'S' (sandstone), '#' (stone), 'B' (iron-granite). */
   grid: readonly string[];
 }
@@ -401,6 +413,98 @@ const REEF_GRID = [
   '...##BBBBBBBBB....BBBBBBBBB#....',
 ] as const;
 
+// 7. Load-bearing dependency tree: three heavy sandstone modules hanging by vertical/yoke cut-stone joints from locked ceiling pins.
+const DEPTREE_GRID = [
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '..BBBB...BBBB......BBBB...BBBB..',
+  '..BBBB...BBBB......BBBB...BBBB..',
+  '..BBBB...BBBB######BBBB...BBBB..',
+  '..BBBB...BBBB######BBBB...BBBB..',
+  '...###.....##########.....###...',
+  '...###.......######.......###...',
+  '...###.......######.......###...',
+  '..#####.....########.....#####..',
+  '.SSSSSSS...SSSSSSSSSS...SSSSSSS.',
+  '.SSSSSSS..SSSSSSSSSSSS..SSSSSSS.',
+  '.SS###SS..SSSS####SSSS..SS###SS.',
+  '.SS###SS..SSSS####SSSS..SS###SS.',
+  '.SSSSSSS..SSSSSSSSSSSS..SSSSSSS.',
+  '.SSSSSSS..SSSSSSSSSSSS..SSSSSSS.',
+  '.SSSSSSS..SSSS####SSSS..SSSSSSS.',
+  '.SSSSSSS..SSSSSSSSSSSS..SSSSSSS.',
+  '..SSSSS....SSSSSSSSSS....SSSSS..',
+  '...SSS......SSSSSSSS......SSS...',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+] as const;
+
+// 8. Collapsing keystone arch: locked iron-granite piers supporting an unlocked arch span and sandstone citadel via a central keystone.
+const KEYSTONE_GRID = [
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '............SSSSSSSS............',
+  '...........SSSSSSSSSS...........',
+  '..........SSSSSSSSSSSS..........',
+  '.........SSSSSSSSSSSSSS.........',
+  '.........SSSSSSSSSSSSSS.........',
+  '........SSSSSS####SSSSSS........',
+  '........SSSSSS####SSSSSS........',
+  '.......SSSSSSS####SSSSSSS.......',
+  '.......SSSS###SSSS###SSSS.......',
+  '.BBBBB.####BBB####BBB####.BBBBB.',
+  '.BBBBB#####BBB####BBB#####BBBBB.',
+  '.BBBBBBBBBBBBB####BBBBBBBBBBBBB.',
+  '.BBBBBBBBBBBBB####BBBBBBBBBBBBB.',
+  '.BBBBBBBBBB###....###BBBBBBBBBB.',
+  '.BBBBBBBBB##........##BBBBBBBBB.',
+  '.BBBBBBBB#............#BBBBBBBB.',
+  '.BBBBBBB#..............#BBBBBBB.',
+  '.BBBBBB#................#BBBBBB.',
+  '.BBBBBB..................BBBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+  '.BBBBB....................BBBBB.',
+] as const;
+
 export const OBSTACLE_PRESETS: readonly ObstaclePreset[] = [
   {
     id: 'castle',
@@ -438,6 +542,22 @@ export const OBSTACLE_PRESETS: readonly ObstaclePreset[] = [
     tagline: 'Soft karst caverns threaded with thin iron-granite mineral veins—a volume race.',
     grid: REEF_GRID,
   },
+  {
+    id: 'deptree',
+    label: 'Dependency tree (collapsing)',
+    tagline: 'Three suspended sandstone modules hung from locked ceiling pins by narrow cut-stone joints—sever a neck to drop the whole block.',
+    loadBearing: true,
+    isAnchor: (x, y) => y >= 4 && y <= 7 && ((x >= 2 && x <= 5) || (x >= 9 && x <= 12) || (x >= 19 && x <= 22) || (x >= 26 && x <= 29)),
+    grid: DEPTREE_GRID,
+  },
+  {
+    id: 'keystone',
+    label: 'Keystone arch (collapsing)',
+    tagline: 'Unlocked arch span and sandstone tower braced between locked piers by a central keystone.',
+    loadBearing: true,
+    isAnchor: (x, y) => y >= 15 && (x <= 5 || x >= 26),
+    grid: KEYSTONE_GRID,
+  },
 ];
 
 export const OBSTACLE_BY_ID: Record<ObstacleId, ObstaclePreset> = Object.fromEntries(
@@ -448,11 +568,12 @@ export const COMPOSITION_BY_ID: Record<CompositionId, CompositionPreset> = Objec
   COMPOSITION_PRESETS.map((p) => [p.id, p]),
 ) as Record<CompositionId, CompositionPreset>;
 
-export type ObstacleRect = readonly [number, number, number, number, number];
+/** Vertically merged obstacle rectangle: [x1, y1, x2, y2, materialId, locked (0 | 1)]. */
+export type ObstacleRect = readonly [number, number, number, number, number, number];
 
 const RECT_CACHE = new Map<string, readonly ObstacleRect[]>();
 
-/** Compiles an obstacle blueprint + material composition into vertically merged [x1, y1, x2, y2, matId] rects. */
+/** Compiles an obstacle blueprint + material composition into vertically merged [x1, y1, x2, y2, matId, locked] rects. */
 export function buildObstacleRects(
   obstacleId: ObstacleId = 'castle',
   compositionId: CompositionId = 'native',
@@ -463,7 +584,7 @@ export function buildObstacleRects(
 
   const preset = OBSTACLE_BY_ID[obstacleId] ?? OBSTACLE_BY_ID.castle;
   const composition = COMPOSITION_BY_ID[compositionId] ?? COMPOSITION_BY_ID.native;
-  const rects: [number, number, number, number, number][] = [];
+  const rects: [number, number, number, number, number, number][] = [];
 
   preset.grid.forEach((row, y) => {
     let x = 0;
@@ -474,18 +595,22 @@ export function buildObstacleRects(
         continue;
       }
       const mat = composition.remap(ch);
+      const locked = preset.isAnchor ? (preset.isAnchor(x, y, ch) ? 1 : 0) : 1;
       let end = x + 1;
       while (end < row.length) {
         const next = row[end];
-        if ((next !== 'S' && next !== '#' && next !== 'B') || composition.remap(next) !== mat) break;
+        if (next !== 'S' && next !== '#' && next !== 'B') break;
+        const nextMat = composition.remap(next);
+        const nextLocked = preset.isAnchor ? (preset.isAnchor(end, y, next) ? 1 : 0) : 1;
+        if (nextMat !== mat || nextLocked !== locked) break;
         end++;
       }
       const x1 = 300 + x * 5;
       const x2 = 300 + end * 5;
       const y1 = 180 + y * 5;
-      const previous = rects.find((r) => r[0] === x1 && r[2] === x2 && r[3] === y1 && r[4] === mat);
+      const previous = rects.find((r) => r[0] === x1 && r[2] === x2 && r[3] === y1 && r[4] === mat && r[5] === locked);
       if (previous) previous[3] += 5;
-      else rects.push([x1, y1, x2, y1 + 5, mat]);
+      else rects.push([x1, y1, x2, y1 + 5, mat, locked]);
       x = end;
     }
   });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compositionParser,
   creamRisesParser,
+  flowBrushParser,
   flowModelsParser,
   flowRateParser,
   flowVelocityParser,
@@ -47,13 +48,15 @@ test('flowRateParser and flowVelocityParser clamp to [0.5, 2] at 0.1 resolution'
   assert.equal(flowVelocityParser.serialize(1.5), '1.5');
 });
 
-test('obstacleParser and compositionParser validate presets with castle/native defaults', () => {
+test('obstacleParser, compositionParser, and flowBrushParser validate presets and defaults', () => {
   assert.equal(obstacleParser.defaultValue, 'castle');
   assert.equal(obstacleParser.parse('vault'), 'vault');
   assert.equal(obstacleParser.parse('baffles'), 'baffles');
   assert.equal(obstacleParser.parse('bridge'), 'bridge');
   assert.equal(obstacleParser.parse('geode'), 'geode');
   assert.equal(obstacleParser.parse('reef'), 'reef');
+  assert.equal(obstacleParser.parse('deptree'), 'deptree');
+  assert.equal(obstacleParser.parse('keystone'), 'keystone');
   assert.equal(obstacleParser.parse('pyramid'), null);
 
   assert.equal(compositionParser.defaultValue, 'native');
@@ -61,4 +64,10 @@ test('obstacleParser and compositionParser validate presets with castle/native d
   assert.equal(compositionParser.parse('armored'), 'armored');
   assert.equal(compositionParser.parse('inverted'), 'inverted');
   assert.equal(compositionParser.parse('adamantium'), null);
+
+  assert.equal(flowBrushParser.defaultValue, 'focus');
+  assert.equal(flowBrushParser.parse('focus'), 'focus');
+  assert.equal(flowBrushParser.parse('stir'), 'stir');
+  assert.equal(flowBrushParser.parse('compact'), 'compact');
+  assert.equal(flowBrushParser.parse('laser'), null);
 });

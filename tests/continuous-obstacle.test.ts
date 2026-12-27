@@ -65,7 +65,7 @@ test('composite castle spawns soft sandstone, cut stone, and hard iron-granite b
   flow.destroy();
 });
 
-test('all six obstacle blueprints have 42x32 grids, distinct silhouettes, and valid composition remaps', async () => {
+test('all eight obstacle blueprints have 42x32 grids, distinct silhouettes, selective anchors on load-bearing shapes, and valid composition remaps', async () => {
   const {
     COMPOSITION_IDS,
     OBSTACLE_PRESETS,
@@ -73,7 +73,7 @@ test('all six obstacle blueprints have 42x32 grids, distinct silhouettes, and va
     obstacleMaterialShares,
   } = await import('../src/flowSimulation.ts');
 
-  assert.equal(OBSTACLE_PRESETS.length, 6);
+  assert.equal(OBSTACLE_PRESETS.length, 8);
   const signatures = new Set<string>();
   for (const preset of OBSTACLE_PRESETS) {
     assert.equal(preset.grid.length, 42, `${preset.id} must be 42 rows tall`);
@@ -90,6 +90,12 @@ test('all six obstacle blueprints have 42x32 grids, distinct silhouettes, and va
     for (const comp of COMPOSITION_IDS) {
       const rects = buildObstacleRects(preset.id, comp);
       assert.ok(rects.length > 0, `${preset.id}:${comp} yields obstacle rects`);
+      if (preset.loadBearing) {
+        assert.ok(rects.some((r) => r[5] === 1), `${preset.id}:${comp} has locked anchor pins`);
+        assert.ok(rects.some((r) => r[5] === 0), `${preset.id}:${comp} has unlocked spring-suspended spans`);
+      } else {
+        assert.ok(rects.every((r) => r[5] === 1), `${preset.id}:${comp} is fully anchored`);
+      }
     }
 
     // Composition invariants
@@ -103,5 +109,5 @@ test('all six obstacle blueprints have 42x32 grids, distinct silhouettes, and va
     assert.ok(Math.abs(invertedShares[FLOW_MAT_PLASTER] - nativeShares[FLOW_MAT_BONE]) < 1e-9);
     assert.ok(Math.abs(invertedShares[FLOW_MAT_BONE] - nativeShares[FLOW_MAT_PLASTER]) < 1e-9);
   }
-  assert.equal(signatures.size, 6, 'all six obstacle shapes are distinct');
+  assert.equal(signatures.size, 8, 'all eight obstacle shapes are distinct');
 });

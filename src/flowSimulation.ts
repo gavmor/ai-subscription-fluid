@@ -7,6 +7,7 @@ import {
   FLOW_MAT_SLUDGE,
   FLOW_MAT_SPENT,
   FLOW_MAT_STONE,
+  OBSTACLE_BY_ID,
   OBSTACLE_MATERIALS,
   buildObstacleRects,
   type CompositionId,
@@ -55,13 +56,20 @@ export const PARTICLES_PER_MILLION_TOKENS = 50;
 export const BURST_PARTICLES_PER_SECOND = 100;
 export const CASTLE_NOZZLE_TOP = 72;
 
+export const FLOW_BRUSH_MODES = ['focus', 'stir', 'compact'] as const;
+export type FlowBrushMode = (typeof FLOW_BRUSH_MODES)[number];
+export const FLOW_BRUSH_RADIUS = 56;
+
 const FLOW_MAT_EVAPORATE = -2;
 const BASE_CORROSION_RATE = 0.085;
 const CASTLE_TARGET_SPACING_PX = 2.85;
 const CASTLE_BOTTOM_MARGIN = 45;
+const COLLAPSE_FLOOR_MARGIN = 25;
 const CASTLE_BASE_BOTTOM = 180 + 43 * 5; // 395
 export const FLOW_SOLID_MASK = (1 << FLOW_MAT_PLASTER) | (1 << FLOW_MAT_STONE) | (1 << FLOW_MAT_BONE);
 export const FLOW_DRAIN_MASK = (1 << FLOW_MAT_FLUID) | (1 << FLOW_MAT_SPENT) | (1 << FLOW_MAT_SLUDGE);
+/** Compact (/clear) brush removes spent fluid and sludge clogging pits while preserving fresh fluid and rock. */
+export const FLOW_COMPACT_MASK = (1 << FLOW_MAT_SPENT) | (1 << FLOW_MAT_SLUDGE);
 
 /** Default composite castle rects (kept exported for tests and direct inspection). */
 export const FLOW_OBSTACLE_RECTS = buildObstacleRects('castle', 'native');
@@ -185,20 +193,30 @@ export class FlowSimulation {
     Module._pvfs_set_material_phase?.(sim, FLOW_MAT_GAS, 0.03, 1.4, FLOW_MAT_EVAPORATE, 0, 0);
 
     // Composite obstacle materials: soft sandstone, cut stone, and hard iron-granite bones.
+    const preset = OBSTACLE_BY_ID[obstacleId] ?? OBSTACLE_BY_ID.castle;
+    const solidGravityScale = preset.loadBearing ? 0.6 : 1.0;
     for (const spec of OBSTACLE_MATERIALS) {
-      Module._pvfs_set_material_physics?.(sim, spec.id, spec.density, 1.0, spec.viscosity);
+      Module._pvfs_set_material_physics?.(sim, spec.id, spec.density, solidGravityScale, spec.viscosity);
       Module._pvfs_set_material_phase?.(sim, spec.id, 0, 0, FLOW_MAT_SLUDGE, 1.0, 0.28);
-      Module._pvfs_set_material_springs?.(sim, spec.id, spec.springStiffness, 0.08, 0.22, spec.springBreakCharge, 0);
+      Module._pvfs_set_material_springs?.(
+        sim,
+        spec.id,
+        spec.springStiffness,
+        spec.springYield,
+        spec.springPlasticity,
+        spec.springBreakCharge,
+        0,
+      );
     }
 
     // Cap spacingRatio at <= 0.72 * kernelRadius so locked solid walls stay watertight without excessive particle counts.
     const kr = Module._pvfs_get_kernel_radius?.(sim) || 5.0;
     const spacingRatio = Math.max(0.48, Math.min(0.72, CASTLE_TARGET_SPACING_PX / kr));
-    const springRadius = Math.min(0.95, spacingRatio * 1.28);
+    const springRadius = Math.min(0.95, spacingRatio * (preset.loadBearing ? 1.35 : 1.28));
 
     const rects = buildObstacleRects(obstacleId, compositionId);
     let castleParticles = 0;
-    for (const [x1, y1, x2, y2, mat] of rects) {
+    for (const [x1, y1, x2, y2, mat, locked] of rects) {
       const added = Module._pvfs_add_solid_rect_aligned?.(
         sim,
         mat,
@@ -207,7 +225,7 @@ export class FlowSimulation {
         x2 + offsetX,
         y2 + offsetY,
         spacingRatio,
-        1,
+        locked,
         0,
         offsetX,
         offsetY,
@@ -296,31 +314,81 @@ export class FlowSimulation {
     if (sim === null || initial <= 0) return 0;
     const count = Module._pvfs_get_particle_count?.(sim) ?? 0;
     if (count === 0 || !Module.HEAPU8 || !Module.HEAPF32) return 0;
+    const pos = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_positions!(sim), count * 2);
     const mats = new Uint8Array(Module.HEAPU8.buffer, Module._pvfs_get_particle_material_ids!(sim), count);
     const charges = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_charges!(sim), count);
+    const collapseY = this.simH - COLLAPSE_FLOOR_MARGIN;
     let integrity = 0;
     for (let i = 0; i < count; i++) {
-      if (mats[i] === materialId) integrity += charges[i];
+      if (mats[i] === materialId && pos[2 * i + 1] <= collapseY) integrity += charges[i];
     }
     return Math.max(0, Math.min(1, integrity / initial));
   }
 
-  /** Remaining fraction [0, 1] of initial composite obstacle structural integrity. */
+  /** Remaining fraction [0, 1] of initial composite obstacle standing above the collapse floor. */
   getCastleIntegrity(): number {
     const sim = this.sim;
     if (sim === null || this.initialCastleParticles <= 0) return 0;
     const count = Module._pvfs_get_particle_count?.(sim) ?? 0;
     if (count === 0 || !Module.HEAPU8 || !Module.HEAPF32) return 0;
+    const pos = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_positions!(sim), count * 2);
     const mats = new Uint8Array(Module.HEAPU8.buffer, Module._pvfs_get_particle_material_ids!(sim), count);
     const charges = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_charges!(sim), count);
+    const collapseY = this.simH - COLLAPSE_FLOOR_MARGIN;
     let integrity = 0;
     for (let i = 0; i < count; i++) {
       const m = mats[i];
-      if (m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE) {
+      if ((m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE) && pos[2 * i + 1] <= collapseY) {
         integrity += charges[i];
       }
     }
     return Math.max(0, Math.min(1, integrity / this.initialCastleParticles));
+  }
+
+  /** Fraction [0, 1] of initial obstacle particles that detached and collapsed onto the floor. */
+  getCollapsedShare(): number {
+    const sim = this.sim;
+    if (sim === null || this.initialCastleParticles <= 0) return 0;
+    const count = Module._pvfs_get_particle_count?.(sim) ?? 0;
+    if (count === 0 || !Module.HEAPU8 || !Module.HEAPF32) return 0;
+    const pos = new Float32Array(Module.HEAPF32.buffer, Module._pvfs_get_particle_positions!(sim), count * 2);
+    const mats = new Uint8Array(Module.HEAPU8.buffer, Module._pvfs_get_particle_material_ids!(sim), count);
+    const collapseY = this.simH - COLLAPSE_FLOOR_MARGIN;
+    let fallen = 0;
+    for (let i = 0; i < count; i++) {
+      const m = mats[i];
+      if ((m === FLOW_MAT_PLASTER || m === FLOW_MAT_STONE || m === FLOW_MAT_BONE) && pos[2 * i + 1] > collapseY) {
+        fallen += 1;
+      }
+    }
+    return Math.max(0, Math.min(1, fallen / this.initialCastleParticles));
+  }
+
+  /**
+   * Applies the interactive prompt-guidance brush in local lane coordinates:
+   * - `focus`: attracts falling streams toward a target joint/seam (prompt focus).
+   * - `stir`: sweeps and splashes fluid along pointer velocity (manual steering).
+   * - `compact`: vacuums spent fluid & sludge clogging a pit without touching fresh fluid or rock (`/clear`).
+   */
+  applyBrush(
+    mode: FlowBrushMode,
+    x: number,
+    y: number,
+    vx = 0,
+    vy = 0,
+    radius = FLOW_BRUSH_RADIUS,
+  ): void {
+    const sim = this.sim;
+    if (sim === null || !(radius > 0)) return;
+    if (mode === 'focus') {
+      Module._pvfs_attract_particles?.(sim, x, y, radius * 1.9, 2.8);
+    } else if (mode === 'stir') {
+      const clampedVx = Math.max(-14, Math.min(14, vx));
+      const clampedVy = Math.max(-14, Math.min(14, vy));
+      Module._pvfs_drag_particles?.(sim, x, y, radius, clampedVx, clampedVy);
+    } else if (mode === 'compact') {
+      Module._pvfs_delete_particles_masked?.(sim, x, y, radius * 0.72, FLOW_COMPACT_MASK);
+    }
   }
 
   step(dt: number, rate: number, velocity: number): void {
