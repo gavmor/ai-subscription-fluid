@@ -11,6 +11,13 @@ Ten AI models rendered as immiscible fluids in a tank.
   sink and DeepSeek V4.1 Flash (Intel 38, pay-as-you-go via compute.cheap)
   floats on top. The **Cream rises** Mantine Switch inverts density
   (`0.25 * 6^((62-intel)/24)`), so smarter models float and DeepSeek sinks.
+- The **Tank / Continuous flow** buttons mount only the selected view. Switching
+  resets the view being left, rather than running two animations at once.
+  Continuous flow is an illustrative once-through comparison: the same
+  adjustable relative rate and velocity apply to all samples, and grey
+  coupons mark identical control surfaces. Width is proportional to rate /
+  velocity and travel time to 1 / velocity. It is not a measured corrosion
+  or throughput model; no corrosion is calculated.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$10 of inference**: $1 of each model ($3 Google,
   $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's

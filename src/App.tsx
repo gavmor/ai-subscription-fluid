@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, Switch } from '@mantine/core';
 import GUI from 'lil-gui';
 import { MODELS, PROVIDERS, spigotRadius } from './data';
@@ -9,7 +9,20 @@ const MODEL_LEGEND = [...MODELS]
   .map((d) => `${d.name} ${d.tokensPerDollar.toFixed(1)}M·${d.intelligence}`)
   .join(', ');
 
+import { ContinuousFlow } from './ContinuousFlow';
+
 export function App() {
+  const [mode, setMode] = useState<'tank' | 'flow'>('tank');
+  return <>
+    <nav class="mode-picker" aria-label="Visualization mode">
+      <Button size="xs" variant={mode === 'tank' ? 'filled' : 'default'} aria-pressed={mode === 'tank'} onClick={() => setMode('tank')}>Tank</Button>
+      <Button size="xs" variant={mode === 'flow' ? 'filled' : 'default'} aria-pressed={mode === 'flow'} onClick={() => setMode('flow')}>Continuous flow</Button>
+    </nav>
+    {mode === 'tank' ? <TankApp /> : <main><div class="card"><ContinuousFlow /></div></main>}
+  </>;
+}
+
+function TankApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const guiRef = useRef<HTMLDivElement>(null);
@@ -26,7 +39,7 @@ export function App() {
   const dollars = MODELS.length + spent;
   const headline = `You're looking at $${dollars} of inference`;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvasRef.current) return;
     const tank = new FluidTank(canvasRef.current, setStats);
     tankRef.current = tank;

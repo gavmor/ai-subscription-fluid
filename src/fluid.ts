@@ -52,6 +52,9 @@ export class FluidTank {
   private substeps = 2;
   private pointer: PointerState | null = null;
   private raf = 0;
+  private readyTimer: ReturnType<typeof setTimeout> | undefined;
+  private started = false;
+  private destroyed = false;
   private lastFrame = 0;
   private fpsFrames = 0;
   private fpsSince = 0;
@@ -78,18 +81,23 @@ export class FluidTank {
   }
 
   start(): void {
+    if (this.started || this.destroyed) return;
+    this.started = true;
     const waitReady = () => {
+      if (this.destroyed) return;
       if (Module._pvfs_new_sim) {
         this.init();
         this.raf = requestAnimationFrame(this.loop);
       } else {
-        setTimeout(waitReady, 30);
+        this.readyTimer = setTimeout(waitReady, 30);
       }
     };
     waitReady();
   }
 
   destroy(): void {
+    this.destroyed = true;
+    clearTimeout(this.readyTimer);
     cancelAnimationFrame(this.raf);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
