@@ -39,13 +39,16 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$260 of inference**: an equal monthly budget
-  for each of thirteen models, with a **$20/mo / $200/mo toggle**
+- The initial tank is **$140 of inference**: an equal monthly budget
+  for each of seven providers, with a **$20/mo / $200/mo toggle** and
+  **two-scrubber ratio-preserving sliders** splitting each multi-model
+  provider's budget across its models (equal thirds by default; drag a
+  divider and the other two shares keep their ratio), so no pool is
+  counted once per model
   (best plan that fits the budget: at $20 Google AI Pro / ChatGPT Plus /
   Claude Pro with Fable on usage credits at list; at $200 Ultra 20x /
   ChatGPT Pro 200 / Claude Ultra with Fable capped at half its pool;
-  pay-as-you-go spends the budget literally; shared pools counted per
-  model, exclusive use). In full screen, each model's spigot pours
+  pay-as-you-go spends the budget literally). In full screen, each model's spigot pours
   another budget month in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.

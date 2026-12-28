@@ -474,3 +474,43 @@ footer a {
   pointer-events: none;
   z-index: 4;
 }
+
+.alloc-bar {
+  position: relative;
+  flex: 1;
+  display: flex;
+  height: 22px;
+  border-radius: 4px;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+}
+
+.alloc-segment {
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alloc-segment:first-child { border-radius: 4px 0 0 4px; }
+.alloc-segment:nth-child(3) { border-radius: 0 4px 4px 0; }
+
+.alloc-scrubber {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 28px;
+  margin-left: -6px;
+  border-radius: 6px;
+  background: var(--mantine-color-body, #fff);
+  border: 2px solid var(--mantine-color-gray-6, #868e96);
+  cursor: ew-resize;
+  z-index: 2;
+  touch-action: none;
+}

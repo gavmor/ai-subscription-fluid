@@ -126,9 +126,9 @@ export interface QuotaStatus {
  *   weekly lockout (most sharply on small-quota frontier models).
  * - Pay-as-you-go APIs stream their monthly budget's weekly slice steadily with zero caps.
  */
-export function modelQuota(model: ModelFluid, budget: Budget = 20): QuotaSpec {
+export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 1): QuotaSpec {
   const scale = WEEK_PARTICLES_PER_MILLION * (20 / budget);
-  const weekParticles = Math.max(1, Math.round((monthlyTokens(model, budget) / WEEKS_PER_MONTH) * scale));
+  const weekParticles = Math.max(1, Math.round((monthlyTokens(model, budget) * allocShare / WEEKS_PER_MONTH) * scale));
   const terms = planTerms(model, budget);
   if (terms.payAsYouGo) {
     return {
@@ -205,13 +205,14 @@ export class FlowSimulation {
     obstacleId: ObstacleId = 'castle',
     compositionId: CompositionId = 'native',
     budget: Budget = 20,
+    share = 1,
   ) {
     this.simW = Math.max(120, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
     this.obstacleId = obstacleId;
     this.compositionId = compositionId;
     const modelInfo = MODELS[this.model] ?? MODELS[0];
-    this.quota = modelQuota(modelInfo, budget);
+    this.quota = modelQuota(modelInfo, budget, share);
     this.weekRemaining = this.quota.weekParticles;
     this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
 

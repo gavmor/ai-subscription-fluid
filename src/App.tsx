@@ -26,7 +26,10 @@ import {
   detectMotionPlatform,
   requestMotionPermission,
 } from './accelerometer';
-import { MODELS, PROVIDERS, initialDollars, monthlyTokens, planTerms, spigotRadius, type Budget } from './data';
+import {
+  MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms,
+  scrubShares, shareFor, spigotRadius, type Allocation, type Budget,
+} from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -45,6 +48,7 @@ export function App() {
   const ratiosRef = useRef({ tank: 1, flow: 0 });
   const [activeExperiment, setActiveExperiment] = useState<'tank' | 'flow' | null>('tank');
   const [budget, setBudget] = useState<Budget>(20);
+  const [allocation, setAllocation] = useState<Allocation>(() => defaultAllocation());
 
   const syncActiveExperiment = useCallback(() => {
     const { tank, flow } = ratiosRef.current;
@@ -120,8 +124,10 @@ export function App() {
               pay-as-you-go providers spending it literally. Equal commitment for everyone, so
               subscription and pay-as-you-go volumes are commensurate; the toggle exists because
               several models change price tier between the two budgets (Fable is usage credits at
-              list on $20, half of Claude Ultra&apos;s pool on $200). Each model&apos;s particle
-              count is proportional to its hypothetical exclusive-use monthly tokens on a 3:1
+              list on $20, half of Claude Ultra&apos;s pool on $200). No model gets the whole
+              budget by default: each provider&apos;s budget is split across its models with the
+              two-scrubber sliders under the tank — drag a divider and the other two shares keep
+              their ratio. Particle count is proportional to allocated monthly tokens on a 3:1
               uncached input/output ruler.
             </Text>
 
@@ -141,12 +147,14 @@ export function App() {
               onVisibilityRatio={onTankRatio}
               budget={budget}
               onBudgetChange={setBudget}
+              allocation={allocation}
+              onAllocationChange={setAllocation}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> {budget === 20
-                ? 'At $20/month, Terra on ChatGPT Plus is the largest reservoir (297M tokens/month), then Sonnet (222M) and Hydrogen on Google AI Pro (175M). DeepSeek\u2019s literal $20 is 122M, ahead of Neon (87M), while Fable, excluded from Claude Pro and bought at list price, is a 1.25M-token sediment at the very bottom.'
-                : 'At $200/month, Hydrogen on Ultra 20x dominates (3.16B tokens/month), then Sonnet on Claude Ultra (2.14B) and Terra on ChatGPT Pro 200 (1.99B). DeepSeek\u2019s literal $200 is 1.22B; Fable, capped at half of Ultra\u2019s pool, is 267M.'}
+                ? 'At $20/month with equal thirds, DeepSeek\u2019s literal $20 is the largest reservoir (122M tokens/month) because subscription pools are split three ways: Terra gets 99M, Sonnet 74M, Hydrogen 58M. Drag a scrubber to all-one-model to recover the old exclusive-use picture.'
+                : 'At $200/month with equal thirds, DeepSeek\u2019s literal $200 (1.22B) still leads the split pools: Hydrogen 1.05B, Sonnet 713M, Terra 664M, Mistral 650M. Fable\u2019s third of Claude Ultra, under its 50% cap, is 89M.'}
             </Text>
           </Stack>
         </section>
@@ -209,6 +217,7 @@ export function App() {
               onVisibilityRatio={onFlowRatio}
               budget={budget}
               onBudgetChange={setBudget}
+              allocation={allocation}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
@@ -263,6 +272,7 @@ export function App() {
                       <Table.Th>Plan</Table.Th>
                       <Table.Th ta="right">API $/1M</Table.Th>
                       <Table.Th ta="right">M tok/$</Table.Th>
+                      <Table.Th ta="right">Share · M tok/mo</Table.Th>
                       <Table.Th ta="right">Intel v5.1</Table.Th>
                       <Table.Th ta="right">Corrosion</Table.Th>
                       <Table.Th ta="right">{WEEK_WINDOW_SECONDS}s Week (5h · 7d)</Table.Th>
@@ -271,7 +281,7 @@ export function App() {
                   <Table.Tbody>
                     {[...MODELS].sort((a, b) => planTerms(b, budget).tokensPerDollar - planTerms(a, budget).tokensPerDollar).map((m) => {
                       const pwr = modelCorrosionPower(m.intelligence);
-                      const q = modelQuota(m, budget);
+                      const q = modelQuota(m, budget, shareFor(MODELS.indexOf(m), allocation));
                       return (
                         <Table.Tr key={m.name}>
                           <Table.Td>
@@ -291,6 +301,9 @@ export function App() {
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {planTerms(m, budget).tokensPerDollar.toFixed(2)}
+                          </Table.Td>
+                          <Table.Td ta="right" className="num-cell">
+                            {Math.round(shareFor(MODELS.indexOf(m), allocation) * 100)}% · {Math.round(monthlyTokens(m, budget) * shareFor(MODELS.indexOf(m), allocation))}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {m.intelligence}
@@ -313,12 +326,13 @@ export function App() {
 
             <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
               <Text size="xs" lh={1.6}>
-                Equal monthly budget for every model ($20 or $200 toggle); at $20 Fable is not
+                Equal monthly budget per provider ($20 or $200 toggle), split across its models
+                by the allocation scrubbers; at $20 Fable is not
                 included on Claude Pro, so its budget buys usage credits at list price, and at
                 $200 it is capped at half of Claude Ultra&apos;s weekly pool; GPT-6.3 Astra reflects
                 pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
-                unmeasured). Volumes represent summed exclusive-use maxima—models sharing one
-                subscription pool cannot all realize their maxima simultaneously. The 6×
+                unmeasured). Volumes are allocated shares of one pool per provider, so they
+                sum to a purchasable bundle at the chosen split. The 6×
                 intelligence-to-density/corrosion mapping, three-tier castle hardness (
                 {OBSTACLE_MATERIALS.map((m) => `${m.label.toLowerCase()} ${m.wearMultiplier}×`).join(', ')}
                 ), and two-tier {WEEK_WINDOW_SECONDS}-second week (six {SESSION_WINDOW_SECONDS}s
@@ -435,11 +449,15 @@ function TankExperiment({
   onVisibilityRatio,
   budget,
   onBudgetChange,
+  allocation,
+  onAllocationChange,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
   budget: Budget;
   onBudgetChange: (budget: Budget) => void;
+  allocation: Allocation;
+  onAllocationChange: (allocation: Allocation) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -483,6 +501,11 @@ function TankExperiment({
     setSpent(0);
     setLastPour(null);
   }, [budget]);
+
+  useEffect(() => {
+    tankRef.current?.setAllocation(allocation);
+    setSpent(0);
+  }, [allocation]);
 
   useEffect(() => {
     tankRef.current?.setVisible(viewportActive || fullscreen);
@@ -593,14 +616,14 @@ function TankExperiment({
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {
         if (model.provider !== provider.name) return;
-        const tok = monthlyTokens(model, budget);
-        const label = `$${budget}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
+        const tok = monthlyTokens(model, budget) * shareFor(i, allocation);
+        const label = `$${Math.round(budget * shareFor(i, allocation))}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
         const actions = {
           [label]: () => {
             tankRef.current?.pourMonth(i);
             setLastPour(i);
-            params.spent += budget;
-            setSpent((value) => value + budget);
+            params.spent += budget * shareFor(i, allocation);
+            setSpent((value) => value + budget * shareFor(i, allocation));
           },
         };
         const controller = folder.add(actions, label);
@@ -624,7 +647,7 @@ function TankExperiment({
       window.clearInterval(timer);
       gui.destroy();
     };
-  }, [fullscreen, budget]);
+  }, [fullscreen, budget, allocation]);
 
   useEffect(() => {
     document.title = `Fluids, Quotas & Castle Bones — ${headline}`;
@@ -679,7 +702,7 @@ function TankExperiment({
                   Tank Controls
                 </Text>
                 <Badge size="xs" variant="light" color="blue">
-                  ${dollars} in tank
+                  ${Math.round(dollars)} in tank
                 </Badge>
                 {stats && (
                   <Text size="xs" c="dimmed" className="num-cell">
@@ -749,9 +772,90 @@ function TankExperiment({
                 </Button>
               </Group>
             </Group>
+
+            <Divider />
+            <AllocationSliders allocation={allocation} onChange={onAllocationChange} />
           </Stack>
         </Paper>
       </div>
     </Paper>
+  );
+}
+
+/**
+ * Two-scrubber ratio-preserving split of each multi-model provider's
+ * budget: two dividers on a stacked bar; dragging one rescales the
+ * other two shares keeping their ratio.
+ */
+function AllocationSliders({
+  allocation,
+  onChange,
+}: {
+  allocation: Allocation;
+  onChange: (allocation: Allocation) => void;
+}) {
+  const dragRef = useRef<{ provider: string; divider: 0 | 1; el: HTMLDivElement } | null>(null);
+
+  const applyDrag = (clientX: number) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const rect = drag.el.getBoundingClientRect();
+    const pos = (clientX - rect.left) / rect.width;
+    onChange({
+      ...allocation,
+      [drag.provider]: scrubShares(allocation[drag.provider], drag.divider, pos),
+    });
+  };
+
+  return (
+    <Stack gap={6}>
+      <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+        Budget split per provider (drag dividers; other shares keep their ratio)
+      </Text>
+      {PROVIDERS.filter((p) => (allocation[p.name]?.length ?? 0) > 1).map((p) => {
+        const shares = allocation[p.name];
+        const models = MODELS.filter((m) => m.provider === p.name);
+        const cumulative = [shares[0], shares[0] + shares[1]];
+        return (
+          <Group key={p.name} gap="xs" wrap="nowrap" align="center">
+            <Text size="xs" c="dimmed" w={64} ta="right">{p.name}</Text>
+            <div
+              class="alloc-bar"
+              ref={(el: HTMLDivElement | null) => {
+                if (dragRef.current?.provider === p.name && el) dragRef.current.el = el;
+              }}
+              onPointerMove={(e: PointerEvent) => applyDrag(e.clientX)}
+              onPointerUp={() => { dragRef.current = null; }}
+              onPointerLeave={() => { dragRef.current = null; }}
+            >
+              {models.map((m, i) => (
+                <div
+                  key={m.name}
+                  class="alloc-segment"
+                  style={{ width: `${shares[i] * 100}%`, background: m.color, opacity: 0.35 + 0.65 * ((m.intelligence - 37) / 25) }}
+                >
+                  <span>{m.name} {Math.round(shares[i] * 100)}%</span>
+                </div>
+              ))}
+              {cumulative.map((pos, divider) => (
+                <div
+                  key={divider}
+                  class="alloc-scrubber"
+                  style={{ left: `${pos * 100}%` }}
+                  role="slider"
+                  aria-label={`${p.name} divider ${divider + 1}`}
+                  aria-valuenow={Math.round(pos * 100)}
+                  onPointerDown={(e: PointerEvent) => {
+                    const el = (e.currentTarget as HTMLDivElement).parentElement as HTMLDivElement;
+                    dragRef.current = { provider: p.name, divider: divider as 0 | 1, el };
+                    el.setPointerCapture?.(e.pointerId);
+                  }}
+                />
+              ))}
+            </div>
+          </Group>
+        );
+      })}
+    </Stack>
   );
 }

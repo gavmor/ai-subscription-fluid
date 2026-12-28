@@ -233,3 +233,21 @@ test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, 
   const deepseek200 = modelQuota(MODELS[9], 200);
   assert.equal(deepseek200.payAsYouGo, true);
 });
+
+test('two-scrubber allocation preserves the other ratio and sums to one pool', async () => {
+  const { scrubShares, defaultAllocation, shareFor, initialDollars } = await import('../src/data.ts');
+  const start = [0.5, 0.3, 0.2];
+  const d0 = scrubShares(start, 0, 0.8);
+  assert.ok(Math.abs(d0[0] - 0.8) < 1e-9);
+  assert.ok(Math.abs(d0[1] / d0[2] - 0.3 / 0.2) < 1e-9, 'divider 0 preserves share[1]:share[2]');
+  const d1 = scrubShares(start, 1, 0.6);
+  assert.ok(Math.abs(d1[0] + d1[1] - 0.6) < 1e-9);
+  assert.ok(Math.abs(d1[0] / d1[1] - 0.5 / 0.3) < 1e-9, 'divider 1 preserves share[0]:share[1]');
+  for (const s of [d0, d1]) assert.ok(Math.abs(s[0] + s[1] + s[2] - 1) < 1e-9);
+  assert.deepEqual(scrubShares([1, 0, 0], 0, 0.4), [0.4, 0.3, 0.3], 'zero ratio splits evenly');
+  const alloc = defaultAllocation();
+  assert.ok(Math.abs(shareFor(0, alloc) - 1 / 3) < 1e-9, 'Google pool split in thirds');
+  assert.equal(shareFor(9, alloc), 1, 'single-model provider holds whole budget');
+  assert.equal(initialDollars(20), 140, 'seven providers x $20');
+  assert.equal(initialDollars(200), 1400);
+});

@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
-import { MODELS, planTerms, type Budget } from './data';
+import { MODELS, defaultAllocation, planTerms, shareFor, type Allocation, type Budget } from './data';
 import {
   CASTLE_NOZZLE_TOP,
   COMPOSITION_BY_ID,
@@ -227,11 +227,12 @@ export interface ContinuousFlowProps {
   onVisibilityRatio?: (ratio: number) => void;
   budget?: Budget;
   onBudgetChange?: (budget: Budget) => void;
+  allocation?: Allocation;
 }
 
 const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
-export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, onBudgetChange }: ContinuousFlowProps = {}) {
+export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, onBudgetChange, allocation = defaultAllocation() }: ContinuousFlowProps = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
@@ -696,7 +697,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / numLanes);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget));
+      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget, shareFor(idx, allocation)));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };
@@ -708,7 +709,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       for (const s of simulations) s.destroy();
       simsRef.current = [];
     };
-  }, [modelsKey, obstacle, composition, resetTick, budget]);
+  }, [modelsKey, obstacle, composition, resetTick, budget, allocation]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();

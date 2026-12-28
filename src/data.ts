@@ -106,12 +106,52 @@ export function monthlyTokens(model: ModelFluid, budget: Budget): number {
   return planTerms(model, budget).tokensPerDollar * budget;
 }
 
-/** Tank's initial headline dollars: one budget month per model. */
+/**
+ * How each provider's one monthly budget is split across its models:
+ * shares per provider, aligned with that provider's MODELS order,
+ * summing to 1. Single-model providers always hold [1]. This replaces
+ * the all-one-model exclusive-use representation: a shared pool is
+ * bought once and divided, not counted once per model.
+ */
+export type Allocation = Record<string, number[]>;
+
+export function defaultAllocation(): Allocation {
+  const alloc: Allocation = {};
+  for (const m of MODELS) (alloc[m.provider] ??= []).push(0);
+  for (const shares of Object.values(alloc)) shares.fill(1 / shares.length);
+  return alloc;
+}
+
+export function shareFor(modelIndex: number, alloc: Allocation): number {
+  const model = MODELS[modelIndex];
+  const siblings = MODELS.filter((m) => m.provider === model.provider);
+  return alloc[model.provider]?.[siblings.indexOf(model)] ?? 1;
+}
+
+/**
+ * Move one divider of a three-way split to `position` (0..1),
+ * preserving the ratio of the two segments on the other side:
+ * divider 0 sets share[0] and rescales share[1]:share[2];
+ * divider 1 sets share[0]+share[1] and rescales share[0]:share[1].
+ */
+export function scrubShares(shares: readonly number[], divider: 0 | 1, position: number): number[] {
+  const pos = Math.max(0, Math.min(1, position));
+  const [a, b, c] = shares;
+  if (divider === 0) {
+    const rest = 1 - pos;
+    const denom = b + c;
+    return denom > 0 ? [pos, (rest * b) / denom, (rest * c) / denom] : [pos, rest / 2, rest / 2];
+  }
+  const denom = a + b;
+  return denom > 0 ? [(pos * a) / denom, (pos * b) / denom, 1 - pos] : [pos / 2, pos / 2, 1 - pos];
+}
+
+/** Tank's initial headline dollars: one budget month per provider. */
 export function initialDollars(budget: Budget): number {
-  return MODELS.length * budget;
+  return new Set(MODELS.map((m) => m.provider)).size * budget;
 }
 
 /** Particles representing one budget month of this model, on the tank's scale. */
-export function particlesPerMonth(model: ModelFluid, budget: Budget, totalParticles: number, sum: number): number {
-  return Math.round((totalParticles * monthlyTokens(model, budget)) / sum);
+export function particlesPerMonth(model: ModelFluid, budget: Budget, share: number, totalParticles: number, sum: number): number {
+  return Math.round((totalParticles * monthlyTokens(model, budget) * share) / sum);
 }
