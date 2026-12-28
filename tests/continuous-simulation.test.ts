@@ -69,14 +69,14 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
   assert.ok(fableSpec.weeklyLockoutDuration > hydroSpec.weeklyLockoutDuration,
     'Fable spends far more time in weekly lockout than Hydrogen');
   assert.ok(hydroSpec.weekParticles > fableSpec.weekParticles * 10,
-    'Hydrogen has >10x Fable weekly token quota per dollar');
+    'Hydrogen has >10x Fable weekly token quota per month of plan');
   assert.equal(fableSpec.sessionParticles * 2, fableSpec.weekParticles,
     'Fable 50% session cap drains its weekly pool in exactly 2 sessions');
 
   const flow = new FlowSimulation(8); // Fable
   try {
     assert.equal(flow.getQuotaStatus().state, 'pouring');
-    // Session 1 (t = 0..1s): Fable bursts 100 particles in 0.71s then enters 5h session cooldown.
+    // Session 1 (t = 0..1s): Fable bursts its session particles then enters 5h session cooldown.
     for (let f = 0; f < 60; f++) flow.step(1 / 60, 1);
     const s1Cooldown = flow.getQuotaStatus();
     assert.equal(s1Cooldown.state, 'session_cooldown');
@@ -141,7 +141,7 @@ test('pay-as-you-go models pour steadily across a full simulated week with zero 
     const afterWeek = flow.getQuotaStatus();
     assert.ok(Math.abs(afterWeek.emittedTotal - deepseekSpec.weekParticles) <= 1,
       `expected ~${deepseekSpec.weekParticles} particles over 1 week, got ${afterWeek.emittedTotal}`);
-    assert.ok(mock.emitted.length > 500, 'steady emissions throughout the week');
+    assert.ok(mock.emitted.length > 100, 'steady emissions throughout the week');
   } finally {
     flow.destroy();
   }

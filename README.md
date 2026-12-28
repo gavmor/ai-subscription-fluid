@@ -3,9 +3,12 @@
 Thirteen AI models rendered as immiscible fluids in a tank.
 
 - **Particle count = volume**: each model's share of 22,000 particles is
-  proportional to its hypothetical exclusive-use tokens per fee dollar
-  (3:1 uncached input/output ruler, best plan per model, Wokey median
-  quota measurements, December 2026).
+  proportional to the hypothetical exclusive-use tokens one month of its
+  plan buys (tokens per fee dollar x monthly fee; pay-as-you-go pours a
+  matching $20/month budget, so every pour is a purchasable month and
+  subscription/pay-as-you-go volumes are commensurate). 3:1 uncached
+  input/output ruler, best plan per model, Wokey median quota
+  measurements, December 2026.
 - **Density = intelligence**: material mass is `0.25 * 6^((intel-38)/24)`
   on Artificial Analysis Intelligence Index v5.1 scores, so smarter models
   sink and DeepSeek V4.1 Flash (Intel 38, pay-as-you-go via compute.cheap)
@@ -36,10 +39,11 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$13 of inference**: $1 of each model ($3 Google,
-  $3 OpenAI, $3 Anthropic, $1 each compute.cheap, Mistral, OpenRouter,
-  Ollama Cloud). In full screen, each model's
-  spigot pours another $1 in a universal 1.2 seconds; the nozzle disc's
+- The initial tank is **$980 of inference**: one month of each model
+  ($200 x3 Google Ultra, $20 x3 OpenAI Plus, $20/$20/$200 Anthropic,
+  $20 each compute.cheap, Mistral, OpenRouter, Ollama Cloud; shared-pool
+  fees counted per model, exclusive use). In full screen, each model's
+  spigot pours another month in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.
   Full screen hides the page controls — Cream rises, Running, Accelerometer,

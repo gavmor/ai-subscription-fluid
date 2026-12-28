@@ -25,7 +25,7 @@ import {
   detectMotionPlatform,
   requestMotionPermission,
 } from './accelerometer';
-import { MODELS, PROVIDERS, spigotRadius } from './data';
+import { INITIAL_DOLLARS, MODELS, PROVIDERS, monthlyTokens, spigotRadius } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -82,7 +82,7 @@ export function App() {
             <Badge variant="light" color="gray" size="sm">pvfs2d · WebAssembly</Badge>
           </Group>
           <Title order={1} className="article-title">
-            Fluids, Quotas, and Castle Bones: What $13 of AI Actually Buys
+            Fluids, Quotas, and Castle Bones: What a Month of AI Actually Buys
           </Title>
           <Text size="md" c="dimmed" mt="sm" className="article-dek">
             API pricing tables flatten AI plans into dollars per million tokens, hiding two
@@ -110,17 +110,19 @@ export function App() {
               <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
                 Experiment I · Static Volume &amp; Stratification
               </Text>
-              <Title order={2}>Pouring $13 of Inference into One Tank</Title>
+              <Title order={2}>Pouring a Month of Inference into One Tank</Title>
             </div>
 
             <Text className="prose">
-              Suppose you put <strong>$1 of each of thirteen models</strong> into the same glass tank:
-              $3 of Google (<Code>Ultra 20x</Code>), $3 of OpenAI (<Code>ChatGPT Plus</Code>),
-              $3 of Anthropic (<Code>Claude Pro</Code> and <Code>Ultra</Code>), and $1 each of
-              pay-as-you-go DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash, Kimi K3.2
-              Flash via OpenRouter, and Kimi K3.1 Pro on Ollama Cloud. Each model&apos;s particle count
-              is proportional to its hypothetical exclusive-use tokens per fee dollar on a 3:1
-              uncached input/output ruler.
+              Suppose you pour <strong>one month of each of thirteen plans</strong> into the same
+              glass tank: three Google models on <Code>Ultra 20x</Code> ($200/month each, counted
+              per model), three OpenAI models on <Code>ChatGPT Plus</Code>, Anthropic on{' '}
+              <Code>Claude Pro</Code> and <Code>Ultra</Code>, and a matching $20/month budget for
+              each pay-as-you-go provider — DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash,
+              Kimi K3.2 Flash via OpenRouter — plus Kimi K3.1 Pro on Ollama Cloud. Every pour is a
+              purchasable month, so subscription and pay-as-you-go volumes are commensurate. Each
+              model&apos;s particle count is proportional to its hypothetical exclusive-use monthly
+              tokens on a 3:1 uncached input/output ruler.
             </Text>
 
             <Text className="prose">
@@ -130,7 +132,7 @@ export function App() {
               into thin, heavy strata along the floor; cheaper, faster models float on top. Drag
               through the tank to stir the column and watch gravity re-sort it, or flip{' '}
               <strong>Cream rises</strong> to invert density. Enter full screen to pour additional
-              $1 batches from model spigots whose nozzle widths scale inversely with raw API price,
+              months from model spigots whose nozzle widths scale inversely with raw API price,
               or tilt your phone/tablet to steer gravity with the accelerometer.
             </Text>
 
@@ -140,12 +142,12 @@ export function App() {
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> Notice how thin the highest-intelligence bottom strata
-              are. Claude Fable (Intel 62, 1.34M tok/$) and GPT-6.3 Astra (Intel 61, 1.86M tok/$)
-              form razor-thin sediment layers beneath vast reservoirs of Hydrogen (15.8M tok/$) and
-              Terra (14.8M tok/$). Meanwhile, DeepSeek&apos;s bargain API price ($0.1641/1M) gives
-              it the widest fullscreen spigot—yet without a subscription multiplier, its $1 buys
-              6.09M tokens, less than half of Hydrogen&apos;s subsidized volume.
+              <strong>Observation:</strong> Pouring purchasable months changes the picture: Google
+              Ultra&apos;s $200 fee makes Hydrogen (3.16B tokens/month) and Neon (1.58B) the vast
+              reservoirs, while the $20 plans form comparatively thin strata — GPT-6.3 Astra&apos;s
+              month is 37M tokens, Ollama Cloud&apos;s 15M. DeepSeek&apos;s bargain API price
+              ($0.1641/1M) still gives it the widest fullscreen spigot, but a $20 pay-as-you-go
+              month is 122M tokens against Hydrogen&apos;s subsidized 3.16B.
             </Text>
           </Stack>
         </section>
@@ -449,10 +451,10 @@ function TankExperiment({
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const [stats, setStats] = useState<FrameStats | null>(null);
-  // Extra dollars poured via fullscreen spigots, beyond the initial $1 per model.
+  // Extra dollars poured via fullscreen spigots, beyond the initial month per model.
   const [spent, setSpent] = useState(0);
   const [lastPour, setLastPour] = useState<number | null>(null);
-  const dollars = MODELS.length + spent;
+  const dollars = INITIAL_DOLLARS + spent;
   const headline = `You're looking at $${dollars} of inference`;
 
   useLayoutEffect(() => {
@@ -516,7 +518,7 @@ function TankExperiment({
 
   useEffect(() => {
     if (!fullscreen || !guiRef.current) return;
-    const gui = new GUI({ title: '$1 spigots', container: guiRef.current });
+    const gui = new GUI({ title: 'Monthly spigots', container: guiRef.current });
     const params = {
       spent,
       particles: 0,
@@ -579,13 +581,14 @@ function TankExperiment({
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {
         if (model.provider !== provider.name) return;
-        const label = `$1 ${model.name} · ${model.tokensPerDollar.toFixed(1)}M tok`;
+        const tok = monthlyTokens(model);
+        const label = `$${model.monthlyFee}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
         const actions = {
           [label]: () => {
-            tankRef.current?.pourDollar(i);
+            tankRef.current?.pourMonth(i);
             setLastPour(i);
-            params.spent += 1;
-            setSpent((value) => value + 1);
+            params.spent += model.monthlyFee;
+            setSpent((value) => value + model.monthlyFee);
           },
         };
         const controller = folder.add(actions, label);
@@ -635,7 +638,7 @@ function TankExperiment({
           ref={canvasRef}
           width={TANK_WIDTH}
           height={TANK_HEIGHT}
-          aria-label="Immiscible fluid tank showing $13 of AI inference stratified by intelligence"
+          aria-label="Immiscible fluid tank showing a month of AI inference stratified by intelligence"
         />
         {fullscreen && accelEnabled && motionGranted && (
           <TankFullscreenAccelerometer tankRef={tankRef} invert={invertAccel} />

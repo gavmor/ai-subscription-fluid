@@ -248,9 +248,10 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
     }
 
     // Wet collapse: corroding the load-bearing joints drops a large share onto the floor.
+    // DeepSeek's $20/month stream is sparse at the monthly particle scale, so run longer.
     const wet = new FlowSimulation(9, 253, 500, id, 'native');
     try {
-      for (let f = 0; f < 720; f++) wet.step(1 / 60, 1.2);
+      for (let f = 0; f < 2160; f++) wet.step(1 / 60, 1.2);
       assert.ok(wet.getCollapsedShare() > 0.15,
         `${id}: expected >15% structural collapse once joints sever (got ${(wet.getCollapsedShare() * 100).toFixed(1)}%)`);
       assert.ok(wet.getCastleIntegrity() < 0.75,
