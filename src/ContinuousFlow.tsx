@@ -46,7 +46,6 @@ import {
   compositionParser,
   flowBrushParser,
   flowModelsParser,
-  flowRateParser,
   flowVelocityParser,
   obstacleParser,
 } from './searchParams';
@@ -192,9 +191,11 @@ function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
     collapsed: 0,
     quota: {
       state: MODELS[idx]?.payAsYouGo ? 'payg' : 'pouring',
-      barFraction: 1,
+      sessionFraction: 1,
+      weekFraction: 1,
       cooldownRemaining: 0,
-      cycle: 1,
+      session: 1,
+      week: 1,
       emittedTotal: 0,
     },
   }));
@@ -234,7 +235,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const guiHost = useRef<HTMLDivElement>(null);
   const simsRef = useRef<(FlowSimulation | null)[]>([]);
   const hudMetaRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const hudFillRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const hudSessionFillRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const hudWeekFillRefs = useRef<(HTMLDivElement | null)[]>([]);
   const hudStatusRefs = useRef<(HTMLDivElement | null)[]>([]);
   const ringRefs = useRef<(HTMLDivElement | null)[]>([]);
   const statsRef = useRef<HTMLSpanElement>(null);
@@ -262,7 +264,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const [composition, setComposition] = useQueryState('composition', compositionParser);
   const [brush, setBrush] = useQueryState('brush', flowBrushParser);
   const [mirrorBrush, setMirrorBrush] = useState(true);
-  const [rate, setRate] = useQueryState('rate', flowRateParser);
   const [velocity, setVelocity] = useQueryState('velocity', flowVelocityParser);
   const [resetTick, setResetTick] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
@@ -270,8 +271,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const inViewportRef = useRef(true);
   const laneCount = Math.max(MIN_FLOW_LANES, Math.min(MAX_FLOW_LANES, models.length));
   const modelsKey = models.join(',');
-  const values = useRef({ rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount });
-  values.current = { rate, velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount };
+  const values = useRef({ velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount });
+  values.current = { velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount };
 
   const syncReticleDom = (ptr: BrushPointer) => {
     const v = values.current;
@@ -436,7 +437,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       composition,
       brush,
       mirrorBrush,
-      rate,
       velocity,
       running,
       '+ Add lane': () => addLane(),
@@ -462,7 +462,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
     if (models.length > 1) {
       gui.add(params, 'mirrorBrush').name(`Mirror ${models.length} lanes`).onChange((value: boolean) => setMirrorBrush(value));
     }
-    gui.add(params, 'rate', 0.5, 2, 0.1).name('Relative flow rate').onChange((value: number) => void setRate(value));
     gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
     gui.add(params, 'Reset obstacles');
@@ -489,27 +488,37 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
 
     const paintLaneHudDom = (lane: number, integrity: number, collapsed: number, quota: QuotaStatus) => {
       const mod = MODELS[laneModels[lane]];
-      const isCooldown = quota.state === 'cooldown';
-      const accent = isCooldown ? '#d97706' : mod.color;
+      const isSessionCooldown = quota.state === 'session_cooldown';
+      const isWeeklyCap = quota.state === 'weekly_cap';
+      const sessionColor = isWeeklyCap ? '#dc2626' : isSessionCooldown ? '#d97706' : mod.color;
+      const weekColor = isWeeklyCap ? '#dc2626' : mod.color;
+      const statusColor = isWeeklyCap ? '#dc2626' : isSessionCooldown ? '#d97706' : mod.color;
       const metaEl = hudMetaRefs.current[lane];
       if (metaEl) {
         metaEl.textContent = isLoadBearing && collapsed > 0
           ? `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
           : `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}%`;
       }
-      const fillEl = hudFillRefs.current[lane];
-      if (fillEl) {
-        fillEl.style.width = `${(quota.barFraction * 100).toFixed(1)}%`;
-        fillEl.style.background = accent;
+      const sessionFillEl = hudSessionFillRefs.current[lane];
+      if (sessionFillEl) {
+        sessionFillEl.style.width = `${(quota.sessionFraction * 100).toFixed(1)}%`;
+        sessionFillEl.style.background = sessionColor;
+      }
+      const weekFillEl = hudWeekFillRefs.current[lane];
+      if (weekFillEl) {
+        weekFillEl.style.width = `${(quota.weekFraction * 100).toFixed(1)}%`;
+        weekFillEl.style.background = weekColor;
       }
       const statusEl = hudStatusRefs.current[lane];
       if (statusEl) {
-        statusEl.style.color = accent;
+        statusEl.style.color = statusColor;
         statusEl.textContent = quota.state === 'payg'
           ? 'PAYG · NO CAP'
           : quota.state === 'pouring'
-            ? `POURING · ${Math.round(quota.barFraction * 100)}%`
-            : `COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`;
+            ? `POURING · S${quota.session} · 7d ${Math.round(quota.weekFraction * 100)}%`
+            : isSessionCooldown
+              ? `5h COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`
+              : `WEEKLY CAP ${quota.cooldownRemaining.toFixed(1)}s`;
       }
     };
 
@@ -555,7 +564,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
           if (ptr.active && (numLanes === 1 || v.mirrorBrush || ptr.lane === lane)) {
             simulation.applyBrush(v.brush, ptr.simX, ptr.simY, ptr.vx, ptr.vy);
           }
-          simulation.step(dt, v.rate, v.velocity);
+          simulation.step(dt, v.velocity);
         }
         const quota = simulation.getQuotaStatus();
         if (updateHud) {
@@ -593,7 +602,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
           xStart,
           xEnd,
           offsetX + Math.round(simulation.width / 2),
-          quota.state === 'cooldown',
+          quota.state === 'session_cooldown' || quota.state === 'weekly_cap',
           pal.activePx,
           closedNozzlePx,
         );
@@ -732,7 +741,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
               const mod = MODELS[modelIdx] ?? MODELS[0];
               const pwr = modelCorrosionPower(mod.intelligence);
               const init = initialHudsForRender[lane];
-              const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · 100%';
+              const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · S1 · 7d 100%';
               return (
                 <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
@@ -742,12 +751,27 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
                   >
                     intel {mod.intelligence} · {pwr.toFixed(2)}× · intact 100%
                   </div>
-                  <div class="flow-quota-track">
-                    <div
-                      class="flow-quota-fill"
-                      ref={(el) => { hudFillRefs.current[lane] = el; }}
-                      style={{ width: '100%', background: mod.color }}
-                    />
+                  <div class="flow-quota-bars">
+                    <div class="flow-quota-row">
+                      <span class="flow-quota-tag">5h</span>
+                      <div class="flow-quota-track">
+                        <div
+                          class="flow-quota-fill"
+                          ref={(el) => { hudSessionFillRefs.current[lane] = el; }}
+                          style={{ width: '100%', background: mod.color }}
+                        />
+                      </div>
+                    </div>
+                    <div class="flow-quota-row">
+                      <span class="flow-quota-tag">7d</span>
+                      <div class="flow-quota-track">
+                        <div
+                          class="flow-quota-fill"
+                          ref={(el) => { hudWeekFillRefs.current[lane] = el; }}
+                          style={{ width: '100%', background: mod.color }}
+                        />
+                      </div>
+                    </div>
                   </div>
                   <div
                     class="flow-lane-status"
@@ -894,38 +918,21 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
               {BRUSH_HINTS[brush]}
             </Text>
 
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-              <div>
-                <Group justify="space-between" mb={4}>
-                  <Text size="xs" fw={500}>Simulation speed (quota &amp; pour rate)</Text>
-                  <Badge size="xs" variant="light" color="gray">{rate.toFixed(1)}×</Badge>
-                </Group>
-                <Slider
-                  size="sm"
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={rate}
-                  label={(v: number) => `${v.toFixed(1)}×`}
-                  onChange={(v: number) => void setRate(v)}
-                />
-              </div>
-              <div>
-                <Group justify="space-between" mb={4}>
-                  <Text size="xs" fw={500}>Inlet jet velocity</Text>
-                  <Badge size="xs" variant="light" color="gray">{velocity.toFixed(1)}×</Badge>
-                </Group>
-                <Slider
-                  size="sm"
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={velocity}
-                  label={(v: number) => `${v.toFixed(1)}×`}
-                  onChange={(v: number) => void setVelocity(v)}
-                />
-              </div>
-            </SimpleGrid>
+            <div>
+              <Group justify="space-between" mb={4}>
+                <Text size="xs" fw={500}>Inlet jet velocity</Text>
+                <Badge size="xs" variant="light" color="gray">{velocity.toFixed(1)}×</Badge>
+              </Group>
+              <Slider
+                size="sm"
+                min={0.5}
+                max={2}
+                step={0.1}
+                value={velocity}
+                label={(v: number) => `${v.toFixed(1)}×`}
+                onChange={(v: number) => void setVelocity(v)}
+              />
+            </div>
 
             <Divider />
 

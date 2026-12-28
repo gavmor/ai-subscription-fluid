@@ -62,7 +62,6 @@ function createClampedStepParser(min: number, max: number) {
   });
 }
 
-export const flowRateParser = createClampedStepParser(0.5, 2).withDefault(1);
 export const flowVelocityParser = createClampedStepParser(0.5, 2).withDefault(1);
 export const obstacleParser = parseAsStringLiteral(OBSTACLE_IDS).withDefault('castle');
 export const compositionParser = parseAsStringLiteral(COMPOSITION_IDS).withDefault('native');

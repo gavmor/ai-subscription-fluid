@@ -5,7 +5,6 @@ import {
   creamRisesParser,
   flowBrushParser,
   flowModelsParser,
-  flowRateParser,
   flowVelocityParser,
   modeParser,
   obstacleParser,
@@ -43,13 +42,12 @@ test('flowModelsParser round-trips arbitrary 1..6 lane model lists and rejects i
   assert.equal(flowModelsParser.eq([9, 0, 8], [9, 1, 8]), false);
 });
 
-test('flowRateParser and flowVelocityParser clamp to [0.5, 2] at 0.1 resolution', () => {
-  assert.equal(flowRateParser.parse('1.5'), 1.5);
-  assert.equal(flowRateParser.parse('5'), 2);
-  assert.equal(flowRateParser.parse('0.1'), 0.5);
-  assert.equal(flowRateParser.parse('1.26'), 1.3);
-  assert.equal(flowRateParser.parse('nan'), null);
+test('flowVelocityParser clamps to [0.5, 2] at 0.1 resolution', () => {
   assert.equal(flowVelocityParser.parse('1.8'), 1.8);
+  assert.equal(flowVelocityParser.parse('5'), 2);
+  assert.equal(flowVelocityParser.parse('0.1'), 0.5);
+  assert.equal(flowVelocityParser.parse('1.26'), 1.3);
+  assert.equal(flowVelocityParser.parse('nan'), null);
   assert.equal(flowVelocityParser.serialize(1.5), '1.5');
 });
 

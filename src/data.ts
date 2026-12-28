@@ -5,6 +5,8 @@ export interface ModelFluid {
   plan: string;
   /** True for pay-as-you-go API models (steady stream, no quota cooldown). */
   payAsYouGo?: boolean;
+  /** Share of a model's weekly budget spendable in one short (5h) burst session. */
+  sessionCapShare?: number;
   /** Hypothetical exclusive-use million tokens per fee dollar. */
   tokensPerDollar: number;
   /** Artificial Analysis Intelligence Index v5.1. */
@@ -15,15 +17,15 @@ export interface ModelFluid {
 }
 
 export const MODELS: ModelFluid[] = [
-  { provider: 'Google', name: 'Hydrogen', plan: 'Ultra 20x', tokensPerDollar: 15.8175, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Neon', plan: 'Ultra 20x', tokensPerDollar: 7.9087, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Carbon', plan: 'Ultra 20x', tokensPerDollar: 1.9772, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
-  { provider: 'OpenAI', name: 'Terra', plan: 'ChatGPT Plus', tokensPerDollar: 14.8417, intelligence: 47, blendedPrice: 2, color: '#2e7d6b' },
-  { provider: 'OpenAI', name: 'Sol', plan: 'ChatGPT Plus', tokensPerDollar: 7.4208, intelligence: 54, blendedPrice: 4, color: '#2e7d6b' },
-  { provider: 'OpenAI', name: 'Astra', plan: 'ChatGPT Plus', tokensPerDollar: 1.8552, intelligence: 61, blendedPrice: 16, color: '#2e7d6b' },
-  { provider: 'Anthropic', name: 'Sonnet', plan: 'Claude Pro', tokensPerDollar: 11.1042, intelligence: 52, blendedPrice: 4, color: '#c25e3a' },
-  { provider: 'Anthropic', name: 'Opus', plan: 'Claude Pro', tokensPerDollar: 5.5521, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
-  { provider: 'Anthropic', name: 'Fable', plan: 'Ultra, 50% cap', tokensPerDollar: 1.3366, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
+  { provider: 'Google', name: 'Hydrogen', plan: 'Ultra 20x', sessionCapShare: 0.25, tokensPerDollar: 15.8175, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Neon', plan: 'Ultra 20x', sessionCapShare: 0.28, tokensPerDollar: 7.9087, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Carbon', plan: 'Ultra 20x', sessionCapShare: 0.34, tokensPerDollar: 1.9772, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
+  { provider: 'OpenAI', name: 'Terra', plan: 'ChatGPT Plus', sessionCapShare: 0.25, tokensPerDollar: 14.8417, intelligence: 47, blendedPrice: 2, color: '#2e7d6b' },
+  { provider: 'OpenAI', name: 'Sol', plan: 'ChatGPT Plus', sessionCapShare: 0.28, tokensPerDollar: 7.4208, intelligence: 54, blendedPrice: 4, color: '#2e7d6b' },
+  { provider: 'OpenAI', name: 'Astra', plan: 'ChatGPT Plus', sessionCapShare: 0.34, tokensPerDollar: 1.8552, intelligence: 61, blendedPrice: 16, color: '#2e7d6b' },
+  { provider: 'Anthropic', name: 'Sonnet', plan: 'Claude Pro', sessionCapShare: 0.28, tokensPerDollar: 11.1042, intelligence: 52, blendedPrice: 4, color: '#c25e3a' },
+  { provider: 'Anthropic', name: 'Opus', plan: 'Claude Pro', sessionCapShare: 0.30, tokensPerDollar: 5.5521, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
+  { provider: 'Anthropic', name: 'Fable', plan: 'Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
   { provider: 'compute.cheap', name: 'DeepSeek', plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938, intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3' },
 ];
 
