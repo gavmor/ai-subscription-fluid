@@ -27,6 +27,16 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Anthropic', name: 'Opus', plan: 'Claude Pro', sessionCapShare: 0.30, tokensPerDollar: 5.5521, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
   { provider: 'Anthropic', name: 'Fable', plan: 'Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
   { provider: 'compute.cheap', name: 'DeepSeek', plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938, intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3' },
+  // Added 2026-12-28, one representative model per provider, same ruler:
+  // Mistral 5 Flash API pay-as-you-go 1.0x ($0.21/$0.60, blended $0.3075);
+  // Kimi K3.2 Flash via OpenRouter at list ($0.30/$1.20, blended $0.525)
+  // plus the 5.5% credit-purchase fee (effective blended $0.5539);
+  // Kimi K3.1 Pro on Ollama Cloud Pro/Max, $60/$300 credits for $20/$100
+  // = 3.0x multiple on $2/$10 (blended $4), monthly credits with no
+  // session caps, so the whole budget is burst-spendable.
+  { provider: 'Mistral', name: 'Mistral 5 Flash', plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 3.252, intelligence: 37, blendedPrice: 0.3075, color: '#e07b00' },
+  { provider: 'OpenRouter', name: 'Kimi K3.2 Flash', plan: 'pay-as-you-go credits', payAsYouGo: true, tokensPerDollar: 1.8055, intelligence: 43, blendedPrice: 0.5539, color: '#5b5bd6' },
+  { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', plan: 'Cloud Pro/Max credits', sessionCapShare: 1, tokensPerDollar: 0.75, intelligence: 43, blendedPrice: 4, color: '#4d4d4d' },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -34,6 +44,9 @@ export const PROVIDERS: { name: string; color: string }[] = [
   { name: 'OpenAI', color: '#2e7d6b' },
   { name: 'Anthropic', color: '#c25e3a' },
   { name: 'compute.cheap', color: '#7a4fa3' },
+  { name: 'Mistral', color: '#e07b00' },
+  { name: 'OpenRouter', color: '#5b5bd6' },
+  { name: 'Ollama Cloud', color: '#4d4d4d' },
 ];
 
 /**

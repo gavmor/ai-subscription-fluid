@@ -1,6 +1,6 @@
 # Volumes as fluid
 
-Ten AI models rendered as immiscible fluids in a tank.
+Thirteen AI models rendered as immiscible fluids in a tank.
 
 - **Particle count = volume**: each model's share of 22,000 particles is
   proportional to its hypothetical exclusive-use tokens per fee dollar
@@ -36,8 +36,9 @@ Ten AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$10 of inference**: $1 of each model ($3 Google,
-  $3 OpenAI, $3 Anthropic, $1 compute.cheap). In full screen, each model's
+- The initial tank is **$13 of inference**: $1 of each model ($3 Google,
+  $3 OpenAI, $3 Anthropic, $1 each compute.cheap, Mistral, OpenRouter,
+  Ollama Cloud). In full screen, each model's
   spigot pours another $1 in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.
@@ -49,7 +50,12 @@ Ten AI models rendered as immiscible fluids in a tank.
 
 Caveats: Claude Fable is capped at half of Claude Ultra's weekly pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
-(quota weight unmeasured). Volumes are summed exclusive-use maxima — models
+(quota weight unmeasured). Added 2026-12-28, one representative model each:
+Mistral 5 Flash (Intel 37) at API pay-as-you-go 1.0x on $0.21/$0.60;
+Kimi K3.2 Flash (Intel 43) via OpenRouter at list $0.30/$1.20 plus the
+5.5% credit-purchase fee; Kimi K3.1 Pro (Intel 43) on Ollama Cloud at the
+3.0x credit multiple ($60/$300 credits for $20/$100) on $2/$10, monthly
+credits with no session caps. Volumes are summed exclusive-use maxima — models
 sharing one subscription pool cannot all realise their maxima at once.
 Data: `treemap_deepseek.csv`.
 

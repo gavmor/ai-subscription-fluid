@@ -82,7 +82,7 @@ export function App() {
             <Badge variant="light" color="gray" size="sm">pvfs2d · WebAssembly</Badge>
           </Group>
           <Title order={1} className="article-title">
-            Fluids, Quotas, and Castle Bones: What $10 of AI Actually Buys
+            Fluids, Quotas, and Castle Bones: What $13 of AI Actually Buys
           </Title>
           <Text size="md" c="dimmed" mt="sm" className="article-dek">
             API pricing tables flatten AI plans into dollars per million tokens, hiding two
@@ -110,14 +110,15 @@ export function App() {
               <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
                 Experiment I · Static Volume &amp; Stratification
               </Text>
-              <Title order={2}>Pouring $10 of Inference into One Tank</Title>
+              <Title order={2}>Pouring $13 of Inference into One Tank</Title>
             </div>
 
             <Text className="prose">
-              Suppose you put <strong>$1 of each of ten models</strong> into the same glass tank:
+              Suppose you put <strong>$1 of each of thirteen models</strong> into the same glass tank:
               $3 of Google (<Code>Ultra 20x</Code>), $3 of OpenAI (<Code>ChatGPT Plus</Code>),
-              $3 of Anthropic (<Code>Claude Pro</Code> and <Code>Ultra</Code>), and $1 of
-              pay-as-you-go DeepSeek (<Code>compute.cheap</Code>). Each model&apos;s particle count
+              $3 of Anthropic (<Code>Claude Pro</Code> and <Code>Ultra</Code>), and $1 each of
+              pay-as-you-go DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash, Kimi K3.2
+              Flash via OpenRouter, and Kimi K3.1 Pro on Ollama Cloud. Each model&apos;s particle count
               is proportional to its hypothetical exclusive-use tokens per fee dollar on a 3:1
               uncached input/output ruler.
             </Text>
@@ -634,7 +635,7 @@ function TankExperiment({
           ref={canvasRef}
           width={TANK_WIDTH}
           height={TANK_HEIGHT}
-          aria-label="Immiscible fluid tank showing $10 of AI inference stratified by intelligence"
+          aria-label="Immiscible fluid tank showing $13 of AI inference stratified by intelligence"
         />
         {fullscreen && accelEnabled && motionGranted && (
           <TankFullscreenAccelerometer tankRef={tankRef} invert={invertAccel} />

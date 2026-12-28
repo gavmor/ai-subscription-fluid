@@ -213,7 +213,7 @@ export class FluidTank {
 
   private init(): void {
     if (this.sim !== null) Module._pvfs_delete_sim?.(this.sim);
-    const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, 10, 12_000, 512);
+    const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, MODELS.length, 12_000, 512);
     this.sim = sim;
     Module._pvfs_set_sim_size!(sim, this.width, this.height, 0, 0, 1);
     Module._pvfs_set_sim_gravity?.(sim, this.gravX, this.gravY);
