@@ -39,12 +39,14 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$260 of inference**: an equal $20/month budget
-  for each of thirteen models (Google AI Pro, ChatGPT Plus, Claude Pro
-  with Fable on usage credits at list, Ollama Cloud Pro, and $20 literal
-  pay-as-you-go for compute.cheap, Mistral, OpenRouter; shared pools
-  counted per model, exclusive use). In full screen, each model's
-  spigot pours another $20 month in a universal 1.2 seconds; the nozzle disc's
+- The initial tank is **$260 of inference**: an equal monthly budget
+  for each of thirteen models, with a **$20/mo / $200/mo toggle**
+  (best plan that fits the budget: at $20 Google AI Pro / ChatGPT Plus /
+  Claude Pro with Fable on usage credits at list; at $200 Ultra 20x /
+  ChatGPT Pro 200 / Claude Ultra with Fable capped at half its pool;
+  pay-as-you-go spends the budget literally; shared pools counted per
+  model, exclusive use). In full screen, each model's spigot pours
+  another budget month in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.
   Full screen hides the page controls — Cream rises, Running, Accelerometer,
@@ -53,7 +55,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   gravity via `react-use`'s `useMotion` + `@mantine/hooks`'s `useOrientation`).
   The menu starts closed on phone-sized screens.
 
-Caveats: equal $20/month budget for every model; Fable is not included on Claude Pro, so its budget buys usage credits at list price;
+Caveats: equal monthly budget for every model ($20 or $200 toggle); at $20 Fable is not included on Claude Pro, so its budget buys usage credits at list price, and at $200 it is capped at half of Claude Ultra's weekly pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
 (quota weight unmeasured). Added 2026-12-28, one representative model each:
 Mistral 5 Flash (Intel 37) at API pay-as-you-go 1.0x on $0.21/$0.60;

@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
-import { MODELS } from './data';
+import { MODELS, planTerms, type Budget } from './data';
 import {
   CASTLE_NOZZLE_TOP,
   COMPOSITION_BY_ID,
@@ -53,9 +53,9 @@ import {
 const SOLID_SPEC_BY_MAT: (ObstacleMaterialSpec | undefined)[] = [];
 for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
 
-const MODEL_SELECT_DATA = MODELS.map((m, i) => ({
+const modelSelectData = (budget: Budget) => MODELS.map((m, i) => ({
   value: String(i),
-  label: `${m.name} (${m.plan})`,
+  label: `${m.name} (${planTerms(m, budget).plan})`,
 }));
 
 const OBSTACLE_SELECT_DATA = OBSTACLE_PRESETS.map((p) => ({
@@ -185,12 +185,12 @@ interface BrushPointer {
   diamPctH: number;
 }
 
-function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
+function initialLaneHuds(laneModels: readonly number[], budget: Budget = 20): LaneHud[] {
   return laneModels.map((idx) => ({
     integrity: 100,
     collapsed: 0,
     quota: {
-      state: MODELS[idx]?.payAsYouGo ? 'payg' : 'pouring',
+      state: MODELS[idx] && planTerms(MODELS[idx], budget).payAsYouGo ? 'payg' : 'pouring',
       sessionFraction: 1,
       weekFraction: 1,
       cooldownRemaining: 0,
@@ -225,11 +225,13 @@ export interface ContinuousFlowProps {
   viewportActive?: boolean;
   /** Reports this experiment's visible intersection ratio [0, 1] to the page coordinator. */
   onVisibilityRatio?: (ratio: number) => void;
+  budget?: Budget;
+  onBudgetChange?: (budget: Budget) => void;
 }
 
 const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
-export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: ContinuousFlowProps = {}) {
+export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, onBudgetChange }: ContinuousFlowProps = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
@@ -522,7 +524,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       }
     };
 
-    const initialHuds = initialLaneHuds(laneModels);
+    const initialHuds = initialLaneHuds(laneModels, budget);
     for (let lane = 0; lane < numLanes; lane++) {
       paintLaneHudDom(lane, initialHuds[lane].integrity, 0, initialHuds[lane].quota);
     }
@@ -694,7 +696,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / numLanes);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition));
+      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };
@@ -706,7 +708,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
       for (const s of simulations) s.destroy();
       simsRef.current = [];
     };
-  }, [modelsKey, obstacle, composition, resetTick]);
+  }, [modelsKey, obstacle, composition, resetTick, budget]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -716,7 +718,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
   const activeObstacle = OBSTACLE_BY_ID[obstacle];
   const activeComposition = COMPOSITION_BY_ID[composition];
   const materialShares = obstacleMaterialShares(obstacle, composition);
-  const initialHudsForRender = initialLaneHuds(models);
+  const initialHudsForRender = initialLaneHuds(models, budget);
 
   return (
     <Paper withBorder radius="md" p="sm" className="experiment-card">
@@ -744,7 +746,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
               const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · S1 · 7d 100%';
               return (
                 <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
-                  <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {mod.plan}</div>
+                  <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {planTerms(mod, budget).plan}</div>
                   <div
                     class="flow-lane-meta"
                     ref={(el) => { hudMetaRefs.current[lane] = el; }}
@@ -856,7 +858,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
                     }
                     styles={{ label: { width: '100%' } }}
                     value={String(modelIdx)}
-                    data={MODEL_SELECT_DATA}
+                    data={modelSelectData(budget)}
                     onChange={(e: { currentTarget: HTMLSelectElement }) =>
                       setLaneModel(lane, Number(e.currentTarget.value))
                     }
@@ -897,6 +899,17 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio }: Con
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="sm" align="center" wrap="wrap">
+                <Text size="xs" fw={500}>Budget</Text>
+                <SegmentedControl
+                  size="xs"
+                  value={String(budget)}
+                  onChange={(v: string) => onBudgetChange?.(Number(v) as Budget)}
+                  data={[
+                    { label: '$20/mo', value: '20' },
+                    { label: '$200/mo', value: '200' },
+                  ]}
+                  aria-label="Monthly budget per model"
+                />
                 <Text size="xs" fw={500}>Prompt brush</Text>
                 <SegmentedControl
                   size="xs"

@@ -1,10 +1,10 @@
-import { MODELS, monthlyTokens, particlesPerMonth, spigotRadius } from './data';
+import { MODELS, monthlyTokens, particlesPerMonth, spigotRadius, type Budget } from './data';
 
 export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
 const TOTAL_PARTICLES = 22_000;
 const MAX_PARTICLES = 70_000;
-const SUM = MODELS.reduce((s, d) => s + monthlyTokens(d), 0);
+const sumFor = (budget: Budget) => MODELS.reduce((s, d) => s + monthlyTokens(d, budget), 0);
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
 const PIXELS = MODELS.map((d) => {
@@ -50,6 +50,7 @@ export class FluidTank {
   private running: boolean;
   private visible = true;
   private creamRises = false;
+  private budget: Budget = 20;
   private gravX = 0;
   private gravY = 1;
   private substeps = 2;
@@ -117,6 +118,13 @@ export class FluidTank {
     if (this.sim !== null) this.init();
   }
 
+  setBudget(budget: Budget): void {
+    if (this.budget === budget) return;
+    this.budget = budget;
+    this.pours = [];
+    if (this.sim !== null) this.init();
+  }
+
   setRunning(running: boolean): void {
     this.running = running;
   }
@@ -175,7 +183,7 @@ export class FluidTank {
    */
   pourMonth(modelIndex: number): void {
     const model = MODELS[modelIndex];
-    const total = particlesPerMonth(model, TOTAL_PARTICLES, SUM);
+    const total = particlesPerMonth(model, this.budget, TOTAL_PARTICLES, sumFor(this.budget));
     this.pours.push({
       modelIndex,
       remaining: total,
@@ -232,9 +240,9 @@ export class FluidTank {
     let yBottom = this.height - 6;
     for (const i of order) {
       const d = MODELS[i];
-      const bandH = ((this.height - 60) * monthlyTokens(d)) / SUM;
+      const bandH = ((this.height - 60) * monthlyTokens(d, this.budget)) / sumFor(this.budget);
       Module._pvfs_add_particles!(
-        sim, Math.round((TOTAL_PARTICLES * monthlyTokens(d)) / SUM), i,
+        sim, Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget)) / sumFor(this.budget)), i,
         8, yBottom - bandH, this.width - 8, yBottom,
       );
       yBottom -= bandH;

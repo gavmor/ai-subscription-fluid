@@ -1,4 +1,4 @@
-import { MODELS, monthlyTokens, type ModelFluid } from './data';
+import { MODELS, monthlyTokens, planTerms, type Budget, type ModelFluid } from './data';
 import {
   FLOW_MAT_BONE,
   FLOW_MAT_FLUID,
@@ -59,7 +59,7 @@ export const WEEK_WINDOW_SECONDS = SESSION_WINDOW_SECONDS * SESSIONS_PER_WEEK;
 /** Weeks per month, for slicing a monthly plan into weekly quota. */
 export const WEEKS_PER_MONTH = 52 / 12;
 /** Particle volume per 1M exclusive-use tokens per simulated week. */
-export const WEEK_PARTICLES_PER_MILLION = 30;
+export const WEEK_PARTICLES_PER_MILLION = 30; // at $20/month; $200 scales down 10x
 /** Peak burst emission rate (particles/sec) while subscription quota remains. */
 export const BURST_PARTICLES_PER_SECOND = 80;
 export const CASTLE_NOZZLE_TOP = 72;
@@ -126,9 +126,11 @@ export interface QuotaStatus {
  *   weekly lockout (most sharply on small-quota frontier models).
  * - Pay-as-you-go APIs stream their monthly budget's weekly slice steadily with zero caps.
  */
-export function modelQuota(model: ModelFluid): QuotaSpec {
-  const weekParticles = Math.max(1, Math.round((monthlyTokens(model) / WEEKS_PER_MONTH) * WEEK_PARTICLES_PER_MILLION));
-  if (model.payAsYouGo) {
+export function modelQuota(model: ModelFluid, budget: Budget = 20): QuotaSpec {
+  const scale = WEEK_PARTICLES_PER_MILLION * (20 / budget);
+  const weekParticles = Math.max(1, Math.round((monthlyTokens(model, budget) / WEEKS_PER_MONTH) * scale));
+  const terms = planTerms(model, budget);
+  if (terms.payAsYouGo) {
     return {
       payAsYouGo: true,
       weekParticles,
@@ -140,7 +142,7 @@ export function modelQuota(model: ModelFluid): QuotaSpec {
       weeklyLockoutDuration: 0,
     };
   }
-  const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, model.sessionCapShare ?? 0.28));
+  const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, terms.sessionCapShare ?? 0.28));
   const sessionParticles = Math.max(1, Math.min(weekParticles, Math.ceil(weekParticles * share)));
   const emitRate = Math.max(BURST_PARTICLES_PER_SECOND, sessionParticles / (SESSION_WINDOW_SECONDS * 0.9));
   const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / emitRate);
@@ -202,13 +204,14 @@ export class FlowSimulation {
     height = FLOW_HEIGHT,
     obstacleId: ObstacleId = 'castle',
     compositionId: CompositionId = 'native',
+    budget: Budget = 20,
   ) {
     this.simW = Math.max(120, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
     this.obstacleId = obstacleId;
     this.compositionId = compositionId;
     const modelInfo = MODELS[this.model] ?? MODELS[0];
-    this.quota = modelQuota(modelInfo);
+    this.quota = modelQuota(modelInfo, budget);
     this.weekRemaining = this.quota.weekParticles;
     this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
 

@@ -222,3 +222,14 @@ test('applyBrush dispatches focus, clamped stir, and rock-safe compact (/clear) 
     flow.destroy();
   }
 });
+test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, pay-as-you-go scales', () => {
+  const fable20 = modelQuota(MODELS[8], 20);
+  const fable200 = modelQuota(MODELS[8], 200);
+  assert.equal(fable20.payAsYouGo, true, 'Fable at $20 is usage credits at list');
+  assert.equal(fable200.payAsYouGo, false, 'Fable at $200 is Claude Ultra subscription');
+  assert.ok(Math.abs(fable200.sessionsToExhaustWeek - 2) < 0.05, '50% cap drains weekly pool in 2 sessions');
+  const hydro200 = modelQuota(MODELS[0], 200);
+  assert.ok(hydro200.weekParticles > fable200.weekParticles * 10, 'Hydrogen Ultra pool dwarfs capped Fable');
+  const deepseek200 = modelQuota(MODELS[9], 200);
+  assert.equal(deepseek200.payAsYouGo, true);
+});

@@ -9,6 +9,7 @@ import {
   Divider,
   Group,
   Paper,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Switch,
@@ -25,7 +26,7 @@ import {
   detectMotionPlatform,
   requestMotionPermission,
 } from './accelerometer';
-import { INITIAL_DOLLARS, MODELS, PROVIDERS, monthlyTokens, spigotRadius } from './data';
+import { MODELS, PROVIDERS, initialDollars, monthlyTokens, planTerms, spigotRadius, type Budget } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -37,13 +38,13 @@ import {
 import { creamRisesParser, modeParser } from './searchParams';
 import { ContinuousFlow } from './ContinuousFlow';
 
-const SORTED_MODELS = [...MODELS].sort((a, b) => b.tokensPerDollar - a.tokensPerDollar);
 const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
 export function App() {
   const [mode] = useQueryState('mode', modeParser);
   const ratiosRef = useRef({ tank: 1, flow: 0 });
   const [activeExperiment, setActiveExperiment] = useState<'tank' | 'flow' | null>('tank');
+  const [budget, setBudget] = useState<Budget>(20);
 
   const syncActiveExperiment = useCallback(() => {
     const { tank, flow } = ratiosRef.current;
@@ -110,18 +111,18 @@ export function App() {
               <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
                 Experiment I · Static Volume &amp; Stratification
               </Text>
-              <Title order={2}>Pouring $20 a Month into One Tank</Title>
+              <Title order={2}>Pouring ${budget} a Month into One Tank</Title>
             </div>
 
             <Text className="prose">
-              Suppose every model gets the same <strong>$20/month budget</strong>, poured into one
-              glass tank: Google on <Code>AI Pro</Code>, OpenAI on <Code>ChatGPT Plus</Code>,
-              Anthropic on <Code>Claude Pro</Code> (Fable is not included, so its $20 buys usage
-              credits at list price), Ollama Cloud Pro, and $20 of literal pay-as-you-go spend for
-              DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash, and Kimi K3.2 Flash via
-              OpenRouter. Equal commitment for everyone, so subscription and pay-as-you-go volumes
-              are commensurate. Each model&apos;s particle count is proportional to its hypothetical
-              exclusive-use monthly tokens on a 3:1 uncached input/output ruler.
+              Suppose every model gets the same <strong>monthly budget</strong> — $20 or $200,
+              toggle below — poured into one glass tank, each on the best plan that fits it and
+              pay-as-you-go providers spending it literally. Equal commitment for everyone, so
+              subscription and pay-as-you-go volumes are commensurate; the toggle exists because
+              several models change price tier between the two budgets (Fable is usage credits at
+              list on $20, half of Claude Ultra&apos;s pool on $200). Each model&apos;s particle
+              count is proportional to its hypothetical exclusive-use monthly tokens on a 3:1
+              uncached input/output ruler.
             </Text>
 
             <Text className="prose">
@@ -138,14 +139,14 @@ export function App() {
             <TankExperiment
               viewportActive={activeExperiment === 'tank'}
               onVisibilityRatio={onTankRatio}
+              budget={budget}
+              onBudgetChange={setBudget}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> At an equal $20/month, Terra on ChatGPT Plus is the
-              largest reservoir (297M tokens/month), then Sonnet (222M) and Hydrogen on Google AI
-              Pro (175M). DeepSeek&apos;s literal $20 is 122M — respectable, and ahead of Neon
-              (87M) — while Fable, excluded from Claude Pro and bought at list price, is a
-              1.25M-token sediment at the very bottom.
+              <strong>Observation:</strong> {budget === 20
+                ? 'At $20/month, Terra on ChatGPT Plus is the largest reservoir (297M tokens/month), then Sonnet (222M) and Hydrogen on Google AI Pro (175M). DeepSeek\u2019s literal $20 is 122M, ahead of Neon (87M), while Fable, excluded from Claude Pro and bought at list price, is a 1.25M-token sediment at the very bottom.'
+                : 'At $200/month, Hydrogen on Ultra 20x dominates (3.16B tokens/month), then Sonnet on Claude Ultra (2.14B) and Terra on ChatGPT Pro 200 (1.99B). DeepSeek\u2019s literal $200 is 1.22B; Fable, capped at half of Ultra\u2019s pool, is 267M.'}
             </Text>
           </Stack>
         </section>
@@ -206,6 +207,8 @@ export function App() {
             <ContinuousFlow
               viewportActive={activeExperiment === 'flow'}
               onVisibilityRatio={onFlowRatio}
+              budget={budget}
+              onBudgetChange={setBudget}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
@@ -266,9 +269,9 @@ export function App() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {SORTED_MODELS.map((m) => {
+                    {[...MODELS].sort((a, b) => planTerms(b, budget).tokensPerDollar - planTerms(a, budget).tokensPerDollar).map((m) => {
                       const pwr = modelCorrosionPower(m.intelligence);
-                      const q = modelQuota(m);
+                      const q = modelQuota(m, budget);
                       return (
                         <Table.Tr key={m.name}>
                           <Table.Td>
@@ -281,13 +284,13 @@ export function App() {
                             </Group>
                           </Table.Td>
                           <Table.Td>
-                            <Text size="xs">{m.plan}</Text>
+                            <Text size="xs">{planTerms(m, budget).plan}</Text>
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             ${m.blendedPrice < 1 ? m.blendedPrice.toFixed(4) : m.blendedPrice.toFixed(2)}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
-                            {m.tokensPerDollar.toFixed(2)}
+                            {planTerms(m, budget).tokensPerDollar.toFixed(2)}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {m.intelligence}
@@ -310,8 +313,9 @@ export function App() {
 
             <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
               <Text size="xs" lh={1.6}>
-                Equal $20/month budget for every model; Fable is not included on Claude Pro, so
-                its budget buys usage credits at list price; GPT-6.3 Astra reflects
+                Equal monthly budget for every model ($20 or $200 toggle); at $20 Fable is not
+                included on Claude Pro, so its budget buys usage credits at list price, and at
+                $200 it is capped at half of Claude Ultra&apos;s weekly pool; GPT-6.3 Astra reflects
                 pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
                 unmeasured). Volumes represent summed exclusive-use maxima—models sharing one
                 subscription pool cannot all realize their maxima simultaneously. The 6×
@@ -429,9 +433,13 @@ function TankFullscreenAccelerometer({
 function TankExperiment({
   viewportActive,
   onVisibilityRatio,
+  budget,
+  onBudgetChange,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
+  budget: Budget;
+  onBudgetChange: (budget: Budget) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -452,7 +460,7 @@ function TankExperiment({
   // Extra dollars poured via fullscreen spigots, beyond the initial month per model.
   const [spent, setSpent] = useState(0);
   const [lastPour, setLastPour] = useState<number | null>(null);
-  const dollars = INITIAL_DOLLARS + spent;
+  const dollars = initialDollars(budget) + spent;
   const headline = `You're looking at $${dollars} of inference`;
 
   useLayoutEffect(() => {
@@ -469,6 +477,12 @@ function TankExperiment({
   useEffect(() => {
     tankRef.current?.setCreamRises(creamRises);
   }, [creamRises]);
+
+  useEffect(() => {
+    tankRef.current?.setBudget(budget);
+    setSpent(0);
+    setLastPour(null);
+  }, [budget]);
 
   useEffect(() => {
     tankRef.current?.setVisible(viewportActive || fullscreen);
@@ -579,14 +593,14 @@ function TankExperiment({
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {
         if (model.provider !== provider.name) return;
-        const tok = monthlyTokens(model);
-        const label = `$${model.monthlyFee}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
+        const tok = monthlyTokens(model, budget);
+        const label = `$${budget}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
         const actions = {
           [label]: () => {
             tankRef.current?.pourMonth(i);
             setLastPour(i);
-            params.spent += model.monthlyFee;
-            setSpent((value) => value + model.monthlyFee);
+            params.spent += budget;
+            setSpent((value) => value + budget);
           },
         };
         const controller = folder.add(actions, label);
@@ -610,7 +624,7 @@ function TankExperiment({
       window.clearInterval(timer);
       gui.destroy();
     };
-  }, [fullscreen]);
+  }, [fullscreen, budget]);
 
   useEffect(() => {
     document.title = `Fluids, Quotas & Castle Bones — ${headline}`;
@@ -686,6 +700,16 @@ function TankExperiment({
             <Divider />
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <SegmentedControl
+                size="xs"
+                value={String(budget)}
+                onChange={(v: string) => onBudgetChange(Number(v) as Budget)}
+                data={[
+                  { label: '$20/mo', value: '20' },
+                  { label: '$200/mo', value: '200' },
+                ]}
+                aria-label="Monthly budget per model"
+              />
               <Switch
                 size="xs"
                 label="Cream rises (invert buoyancy: smarter models float)"
