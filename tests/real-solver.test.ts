@@ -62,18 +62,18 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
     } finally { flow.destroy(); }
   };
 
-  const fable = runModel(8, 420, 1);    // Ultra, 50% cap (bursts S1 -> 5h cooldown -> bursts S2 -> 7d weekly cap at 5.7s)
+  const fable = runModel(5, 720, 1);    // Astra on Plus (bursts -> 5h cooldowns -> 7d weekly cap)
   const deepseek = runModel(9, 420, 1); // pay-as-you-go API (steady uncapped stream)
   const hydro = runModel(0, 360, 1.5);  // Hydrogen high jet velocity stability & differential wear check
 
-  assert.ok(fable.castleRemaining < fable.initialCastle, `Fable corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
+  assert.ok(fable.castleRemaining < fable.initialCastle, `Astra corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
   assert.ok(fable.integrity < 0.99 && fable.plasterIntegrity < 0.95,
-    `Fable reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%, sandstone ${(fable.plasterIntegrity * 100).toFixed(1)}%)`);
+    `Astra reduced castle integrity (${(fable.integrity * 100).toFixed(1)}%, sandstone ${(fable.plasterIntegrity * 100).toFixed(1)}%)`);
   assert.ok(fable.sawSludge, 'dissolved castle formed sludge');
   assert.ok(fable.sawGas, 'reaction nucleated rising gas bubbles');
   assert.ok(fable.sawFlash, 'reaction boundary triggered reactionFlash');
-  assert.equal(fable.sawSessionCooldown, true, 'Fable entered 5h session cooldown after Session 1 burst');
-  assert.equal(fable.sawWeeklyCap, true, 'Fable hit 7d weekly cap after Session 2 burst');
+  assert.equal(fable.sawSessionCooldown, true, 'Astra entered 5h session cooldown after Session 1 burst');
+  assert.equal(fable.sawWeeklyCap, true, 'Astra hit 7d weekly cap after Session 2 burst');
   assert.equal(fable.status.state, 'weekly_cap');
 
   assert.equal(deepseek.sawSessionCooldown, false, 'DeepSeek pay-as-you-go never enters session cooldown');
@@ -141,7 +141,7 @@ test('three side-by-side comparison lanes run independently with distinct quota 
   const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
   const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT));
   try {
-    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Fable is already in 5h cooldown.
+    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Astra is already in 5h cooldown.
     for (let f = 0; f < 180; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
@@ -154,11 +154,14 @@ test('three side-by-side comparison lanes run independently with distinct quota 
     for (let f = 0; f < 360; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
-    // By t = 9s Fable has exhausted both 50% sessions and entered 7d weekly cap.
+    // By t = 9s Astra is in session cooldown; run on to its 7d weekly cap.
+    for (let f = 0; f < 240; f++) {
+      for (const lane of lanes) lane.step(1 / 60, 1);
+    }
     assert.equal(lanes[2].getQuotaStatus().state, 'weekly_cap');
     const [deepseekInt, hydrogenInt, fableInt] = lanes.map((l) => l.getCastleIntegrity());
     assert.ok(hydrogenInt < fableInt,
-      `Hydrogen's larger quota eroded more total castle (${(hydrogenInt * 100).toFixed(1)}%) than capped Fable (${(fableInt * 100).toFixed(1)}%)`);
+      `Hydrogen's larger quota eroded more total castle (${(hydrogenInt * 100).toFixed(1)}%) than capped Astra (${(fableInt * 100).toFixed(1)}%)`);
     assert.ok(deepseekInt < 1 && fableInt < 1, 'all three lanes corroded their castles');
     for (const lane of lanes) {
       assert.equal(m._pvfs_check_finite(lane.handle!), -1);

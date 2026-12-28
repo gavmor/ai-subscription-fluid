@@ -48,7 +48,7 @@ export const FLOW_LANES = 3;
 export const MIN_FLOW_LANES = 1;
 export const MAX_FLOW_LANES = 6;
 export const MAX_FLOW_PARTICLES = 9000;
-export const DEFAULT_FLOW_MODELS: readonly number[] = [9, 0, 8]; // DeepSeek (38), Hydrogen (50), Fable (62)
+export const DEFAULT_FLOW_MODELS: readonly number[] = [9, 0, 5]; // DeepSeek (38), Hydrogen (50), Astra (61)
 
 /** Simulated seconds per 5-hour rolling session burst window. */
 export const SESSION_WINDOW_SECONDS = 5;
@@ -59,9 +59,9 @@ export const WEEK_WINDOW_SECONDS = SESSION_WINDOW_SECONDS * SESSIONS_PER_WEEK;
 /** Weeks per month, for slicing a monthly plan into weekly quota. */
 export const WEEKS_PER_MONTH = 52 / 12;
 /** Particle volume per 1M exclusive-use tokens per simulated week. */
-export const WEEK_PARTICLES_PER_MILLION = 6;
+export const WEEK_PARTICLES_PER_MILLION = 30;
 /** Peak burst emission rate (particles/sec) while subscription quota remains. */
-export const BURST_PARTICLES_PER_SECOND = 260;
+export const BURST_PARTICLES_PER_SECOND = 80;
 export const CASTLE_NOZZLE_TOP = 72;
 
 export const FLOW_BRUSH_MODES = ['focus', 'stir', 'compact'] as const;
@@ -69,10 +69,7 @@ export type FlowBrushMode = (typeof FLOW_BRUSH_MODES)[number];
 export const FLOW_BRUSH_RADIUS = 56;
 
 const FLOW_MAT_EVAPORATE = -2;
-// Particles are coarser than under the old $1/week scale (150 -> 6 per
-// million weekly tokens, since a month of Ultra is billions of tokens),
-// so corrosion per particle scales up partway to compensate.
-const BASE_CORROSION_RATE = 0.085 * 4;
+const BASE_CORROSION_RATE = 0.085;
 const CASTLE_TARGET_SPACING_PX = 2.85;
 const CASTLE_BOTTOM_MARGIN = 45;
 const COLLAPSE_FLOOR_MARGIN = 25;
@@ -126,7 +123,7 @@ export interface QuotaStatus {
  * Derives a model's two-tier quota parameters from treemap_deepseek.csv volume:
  * - Subscriptions enforce a 5-hour session burst cap (Tier 1) nested inside a 7-day weekly pool
  *   (Tier 2). Consecutive heavy sessions drain the weekly pool before the week ends, triggering a
- *   weekly lockout (most sharply on Claude Fable's 50% Ultra cap).
+ *   weekly lockout (most sharply on small-quota frontier models).
  * - Pay-as-you-go APIs stream their monthly budget's weekly slice steadily with zero caps.
  */
 export function modelQuota(model: ModelFluid): QuotaSpec {

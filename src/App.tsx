@@ -110,19 +110,18 @@ export function App() {
               <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4}>
                 Experiment I · Static Volume &amp; Stratification
               </Text>
-              <Title order={2}>Pouring a Month of Inference into One Tank</Title>
+              <Title order={2}>Pouring $20 a Month into One Tank</Title>
             </div>
 
             <Text className="prose">
-              Suppose you pour <strong>one month of each of thirteen plans</strong> into the same
-              glass tank: three Google models on <Code>Ultra 20x</Code> ($200/month each, counted
-              per model), three OpenAI models on <Code>ChatGPT Plus</Code>, Anthropic on{' '}
-              <Code>Claude Pro</Code> and <Code>Ultra</Code>, and a matching $20/month budget for
-              each pay-as-you-go provider — DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash,
-              Kimi K3.2 Flash via OpenRouter — plus Kimi K3.1 Pro on Ollama Cloud. Every pour is a
-              purchasable month, so subscription and pay-as-you-go volumes are commensurate. Each
-              model&apos;s particle count is proportional to its hypothetical exclusive-use monthly
-              tokens on a 3:1 uncached input/output ruler.
+              Suppose every model gets the same <strong>$20/month budget</strong>, poured into one
+              glass tank: Google on <Code>AI Pro</Code>, OpenAI on <Code>ChatGPT Plus</Code>,
+              Anthropic on <Code>Claude Pro</Code> (Fable is not included, so its $20 buys usage
+              credits at list price), Ollama Cloud Pro, and $20 of literal pay-as-you-go spend for
+              DeepSeek (<Code>compute.cheap</Code>), Mistral 5 Flash, and Kimi K3.2 Flash via
+              OpenRouter. Equal commitment for everyone, so subscription and pay-as-you-go volumes
+              are commensurate. Each model&apos;s particle count is proportional to its hypothetical
+              exclusive-use monthly tokens on a 3:1 uncached input/output ruler.
             </Text>
 
             <Text className="prose">
@@ -142,12 +141,11 @@ export function App() {
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
-              <strong>Observation:</strong> Pouring purchasable months changes the picture: Google
-              Ultra&apos;s $200 fee makes Hydrogen (3.16B tokens/month) and Neon (1.58B) the vast
-              reservoirs, while the $20 plans form comparatively thin strata — GPT-6.3 Astra&apos;s
-              month is 37M tokens, Ollama Cloud&apos;s 15M. DeepSeek&apos;s bargain API price
-              ($0.1641/1M) still gives it the widest fullscreen spigot, but a $20 pay-as-you-go
-              month is 122M tokens against Hydrogen&apos;s subsidized 3.16B.
+              <strong>Observation:</strong> At an equal $20/month, Terra on ChatGPT Plus is the
+              largest reservoir (297M tokens/month), then Sonnet (222M) and Hydrogen on Google AI
+              Pro (175M). DeepSeek&apos;s literal $20 is 122M — respectable, and ahead of Neon
+              (87M) — while Fable, excluded from Claude Pro and bought at list price, is a
+              1.25M-token sediment at the very bottom.
             </Text>
           </Stack>
         </section>
@@ -193,13 +191,12 @@ export function App() {
             <Text className="prose">
               Each fluid&apos;s chemical corrosion power rises exponentially with intelligence on
               the exact same 6× curve (<Code>0.35 × 6^((intel − 38) / 24)</Code>): every drop of
-              Fable (<Code>2.10×</Code>) carries six times the bite of DeepSeek (<Code>0.35×</Code>).
+              Astra (<Code>1.97×</Code>) carries over five times the bite of DeepSeek (<Code>0.35×</Code>).
               Every simulated week runs for <strong>{WEEK_WINDOW_SECONDS} seconds</strong> (six{' '}
               {SESSION_WINDOW_SECONDS}-second 5-hour sessions) at 1:1 calibrated physics speed. Under
-              that clock, Fable&apos;s 50% Ultra cap drains its entire weekly pool in just two
-              0.7-second bursts—hitting its <strong>7-day weekly cap at 5.7 seconds</strong> and
-              sitting locked out for over 24 seconds while Hydrogen pours across four heavy sessions
-              and DeepSeek never stops. Drag directly on the canvas with the{' '}
+              that clock, Astra&apos;s small weekly pool drains in about three short bursts and then
+              sits in <strong>7-day weekly lockout</strong> while Hydrogen pours across four heavy
+              sessions and DeepSeek never stops. Drag directly on the canvas with the{' '}
               <strong>Prompt brush</strong> to steer streams onto a load-bearing joint (
               <strong>Focus</strong>), stir pooled acid (<strong>Stir</strong>), or vacuum away
               spent sludge clogging a cavity (<strong>Compact /clear</strong>)—mirrored across all
@@ -213,8 +210,8 @@ export function App() {
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> Watch the dual <strong>5h</strong> and <strong>7d</strong>{' '}
-              bars above each nozzle: Fable drops its 7d bar from 100% to 50% in Session 1, then
-              exhausts the rest in Session 2 and flips red into weekly lockout. Try switching to the{' '}
+              bars above each nozzle: Astra&apos;s 7d bar drains by a third each session, then
+              flips red into weekly lockout. Try switching to the{' '}
               <em>Dependency tree (collapsing)</em> or <em>Keystone arch (collapsing)</em> and
               dragging the <strong>Focus</strong> brush onto a narrow cut-stone hanger neck—severing
               one load-bearing joint drops an entire suspended block before your session bar runs dry.
@@ -313,8 +310,9 @@ export function App() {
 
             <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
               <Text size="xs" lh={1.6}>
-                Claude Fable is capped at half of Claude Ultra&apos;s weekly pool; GPT-6.3 Astra
-                reflects pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
+                Equal $20/month budget for every model; Fable is not included on Claude Pro, so
+                its budget buys usage credits at list price; GPT-6.3 Astra reflects
+                pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
                 unmeasured). Volumes represent summed exclusive-use maxima—models sharing one
                 subscription pool cannot all realize their maxima simultaneously. The 6×
                 intelligence-to-density/corrosion mapping, three-tier castle hardness (
@@ -344,8 +342,8 @@ export function App() {
                 <Title order={4} mb="xs">Abundant weekly pools dominate soft work</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
                   Over a full simulated week, Hydrogen (four long sessions) and Terra strip far more
-                  sandstone cladding and cut stone than Fable (two 0.7-second bursts before a 24s
-                  weekly lockout). When work is volume-bound rather than hardness-bound, weekly cap
+                  sandstone cladding and cut stone than Astra (three short bursts before weekly
+                  lockout). When work is volume-bound rather than hardness-bound, weekly cap
                   lockouts dominate total output.
                 </Text>
               </Paper>

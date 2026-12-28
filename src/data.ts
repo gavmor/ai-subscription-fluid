@@ -9,7 +9,7 @@ export interface ModelFluid {
   sessionCapShare?: number;
   /** Hypothetical exclusive-use million tokens per fee dollar. */
   tokensPerDollar: number;
-  /** Monthly plan fee in USD; for pay-as-you-go, the monthly budget poured. */
+  /** Monthly budget in USD: $20 for every model, plan fee or pay-as-you-go spend. */
   monthlyFee: number;
   /** Artificial Analysis Intelligence Index v5.1. */
   intelligence: number;
@@ -18,16 +18,21 @@ export interface ModelFluid {
   color: string;
 }
 
+// Equal $20/month budget for every model: best plan that fits the
+// budget, pay-as-you-go spending $20 literally. Google is on AI Pro
+// ($19.99, Wokey median $121/week Neon/Hydrogen, $40/week Carbon),
+// not Ultra; Fable is not included on Claude Pro, so its $20 buys
+// usage credits at list price.
 export const MODELS: ModelFluid[] = [
-  { provider: 'Google', name: 'Hydrogen', plan: 'Ultra 20x', sessionCapShare: 0.25, tokensPerDollar: 15.8175, monthlyFee: 200, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Neon', plan: 'Ultra 20x', sessionCapShare: 0.28, tokensPerDollar: 7.9087, monthlyFee: 200, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
-  { provider: 'Google', name: 'Carbon', plan: 'Ultra 20x', sessionCapShare: 0.34, tokensPerDollar: 1.9772, monthlyFee: 200, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Hydrogen', plan: 'Google AI Pro', sessionCapShare: 0.25, tokensPerDollar: 8.7389, monthlyFee: 20, intelligence: 50, blendedPrice: 3, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Neon', plan: 'Google AI Pro', sessionCapShare: 0.28, tokensPerDollar: 4.3694, monthlyFee: 20, intelligence: 59, blendedPrice: 6, color: '#3a6bc2' },
+  { provider: 'Google', name: 'Carbon', plan: 'Google AI Pro', sessionCapShare: 0.34, tokensPerDollar: 1.0833, monthlyFee: 20, intelligence: 55, blendedPrice: 8, color: '#3a6bc2' },
   { provider: 'OpenAI', name: 'Terra', plan: 'ChatGPT Plus', sessionCapShare: 0.25, tokensPerDollar: 14.8417, monthlyFee: 20, intelligence: 47, blendedPrice: 2, color: '#2e7d6b' },
   { provider: 'OpenAI', name: 'Sol', plan: 'ChatGPT Plus', sessionCapShare: 0.28, tokensPerDollar: 7.4208, monthlyFee: 20, intelligence: 54, blendedPrice: 4, color: '#2e7d6b' },
   { provider: 'OpenAI', name: 'Astra', plan: 'ChatGPT Plus', sessionCapShare: 0.34, tokensPerDollar: 1.8552, monthlyFee: 20, intelligence: 61, blendedPrice: 16, color: '#2e7d6b' },
   { provider: 'Anthropic', name: 'Sonnet', plan: 'Claude Pro', sessionCapShare: 0.28, tokensPerDollar: 11.1042, monthlyFee: 20, intelligence: 52, blendedPrice: 4, color: '#c25e3a' },
   { provider: 'Anthropic', name: 'Opus', plan: 'Claude Pro', sessionCapShare: 0.30, tokensPerDollar: 5.5521, monthlyFee: 20, intelligence: 55, blendedPrice: 8, color: '#c25e3a' },
-  { provider: 'Anthropic', name: 'Fable', plan: 'Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366, monthlyFee: 200, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
+  { provider: 'Anthropic', name: 'Fable', plan: 'usage credits at list', payAsYouGo: true, tokensPerDollar: 0.0625, monthlyFee: 20, intelligence: 62, blendedPrice: 16, color: '#c25e3a' },
   { provider: 'compute.cheap', name: 'DeepSeek', plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938, monthlyFee: 20, intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3' },
   // Added 2026-12-28, one representative model per provider, same ruler:
   // Mistral 5 Flash API pay-as-you-go 1.0x ($0.21/$0.60, blended $0.3075);
@@ -61,10 +66,10 @@ export function spigotRadius(model: ModelFluid): number {
 }
 
 /**
- * Million tokens one month of this plan buys at full, exclusive use:
- * tokens per fee dollar times the monthly fee (pay-as-you-go pours a
- * matching $20/month budget). Every pour is a purchasable month, so
- * subscription and pay-as-you-go volumes are commensurate.
+ * Million tokens a $20/month budget buys at full, exclusive use:
+ * tokens per fee dollar times the equal monthly budget. Every pour
+ * is the same commitment, so subscription and pay-as-you-go volumes
+ * are commensurate.
  */
 export function monthlyTokens(model: ModelFluid): number {
   return model.tokensPerDollar * model.monthlyFee;

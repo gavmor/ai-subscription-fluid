@@ -82,8 +82,8 @@ const BRUSH_HINTS: Record<FlowBrushMode, string> = {
 
 const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
   { label: 'Solo (Hydrogen)', models: [0] },
-  { label: 'Duel (DeepSeek · Fable)', models: [9, 8] },
-  { label: 'Default (DeepSeek · Hydrogen · Fable)', models: [9, 0, 8] },
+  { label: 'Duel (DeepSeek · Astra)', models: [9, 5] },
+  { label: 'Default (DeepSeek · Hydrogen · Astra)', models: [9, 0, 5] },
   { label: 'Frontier sprint (Neon · Astra · Fable)', models: [1, 5, 8] },
   { label: 'Anthropic ladder (Sonnet · Opus · Fable)', models: [6, 7, 8] },
 ];

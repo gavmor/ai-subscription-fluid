@@ -3,10 +3,10 @@
 Thirteen AI models rendered as immiscible fluids in a tank.
 
 - **Particle count = volume**: each model's share of 22,000 particles is
-  proportional to the hypothetical exclusive-use tokens one month of its
-  plan buys (tokens per fee dollar x monthly fee; pay-as-you-go pours a
-  matching $20/month budget, so every pour is a purchasable month and
-  subscription/pay-as-you-go volumes are commensurate). 3:1 uncached
+  proportional to the hypothetical exclusive-use tokens an equal
+  $20/month budget buys (tokens per fee dollar x $20; best plan that
+  fits the budget, pay-as-you-go spending $20 literally, so every pour
+  is the same commitment and volumes are commensurate). 3:1 uncached
   input/output ruler, best plan per model, Wokey median quota
   measurements, December 2026.
 - **Density = intelligence**: material mass is `0.25 * 6^((intel-38)/24)`
@@ -39,11 +39,12 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$980 of inference**: one month of each model
-  ($200 x3 Google Ultra, $20 x3 OpenAI Plus, $20/$20/$200 Anthropic,
-  $20 each compute.cheap, Mistral, OpenRouter, Ollama Cloud; shared-pool
-  fees counted per model, exclusive use). In full screen, each model's
-  spigot pours another month in a universal 1.2 seconds; the nozzle disc's
+- The initial tank is **$260 of inference**: an equal $20/month budget
+  for each of thirteen models (Google AI Pro, ChatGPT Plus, Claude Pro
+  with Fable on usage credits at list, Ollama Cloud Pro, and $20 literal
+  pay-as-you-go for compute.cheap, Mistral, OpenRouter; shared pools
+  counted per model, exclusive use). In full screen, each model's
+  spigot pours another $20 month in a universal 1.2 seconds; the nozzle disc's
   size shows the brush radius, set by blended API price (area proportional
   to tokens per API dollar). The headline counts the dollars poured.
   Full screen hides the page controls — Cream rises, Running, Accelerometer,
@@ -52,7 +53,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   gravity via `react-use`'s `useMotion` + `@mantine/hooks`'s `useOrientation`).
   The menu starts closed on phone-sized screens.
 
-Caveats: Claude Fable is capped at half of Claude Ultra's weekly pool;
+Caveats: equal $20/month budget for every model; Fable is not included on Claude Pro, so its budget buys usage credits at list price;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
 (quota weight unmeasured). Added 2026-12-28, one representative model each:
 Mistral 5 Flash (Intel 37) at API pay-as-you-go 1.0x on $0.21/$0.60;
