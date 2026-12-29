@@ -29,8 +29,7 @@ import {
 } from './accelerometer';
 import {
   MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, type GooglePool,
-  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget,
-} from './data';
+  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -896,7 +895,7 @@ function AllocationSliders({
                 <div
                   key={m.name}
                   class="alloc-segment"
-                  style={{ width: `${shares[i] * 100}%`, background: m.color, opacity: 0.35 + 0.65 * ((m.intelligence - 37) / 25) }}
+                  style={{ width: `${shares[i] * 100}%`, background: modelColor(m) }}
                 >
                   <span>{m.name} {Math.round(shares[i] * 100)}%</span>
                 </div>

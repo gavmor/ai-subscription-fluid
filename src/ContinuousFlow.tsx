@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
-import { MODELS, defaultAllocation, planTerms, shareFor, type Allocation, type Budget } from './data';
+import { MODELS, defaultAllocation, modelColor, modelRgb, planTerms, shareFor, type Allocation, type Budget } from './data';
 import {
   CASTLE_NOZZLE_TOP,
   COMPOSITION_BY_ID,
@@ -87,11 +87,6 @@ const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
   { label: 'Frontier sprint (Neon · Astra · Fable)', models: [1, 5, 8] },
   { label: 'Anthropic ladder (Sonnet · Opus · Fable)', models: [6, 7, 8] },
 ];
-
-function parseHexRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 
 function packAbgr(r: number, g: number, b: number, a = 255): number {
   return (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0;
@@ -202,8 +197,7 @@ function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
 }
 
 function makePalette(modelIdx: number): LanePalette {
-  const color = MODELS[modelIdx].color;
-  const [fluidR, fluidG, fluidB] = parseHexRgb(color);
+  const [fluidR, fluidG, fluidB] = modelRgb(MODELS[modelIdx]);
   const spentR = mixChannel(fluidR, 155, 0.52);
   const spentG = mixChannel(fluidG, 160, 0.52);
   const spentB = mixChannel(fluidB, 168, 0.52);
@@ -216,7 +210,7 @@ function makePalette(modelIdx: number): LanePalette {
     spentB,
     activePx: packAbgr(fluidR, fluidG, fluidB, 240),
     spentPx: packAbgr(spentR, spentG, spentB, 215),
-    color,
+    color: modelColor(MODELS[modelIdx]),
   };
 }
 

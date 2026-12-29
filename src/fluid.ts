@@ -1,4 +1,4 @@
-import { MODELS, defaultAllocation, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
+import { MODELS, defaultAllocation, modelRgb, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
 
 export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
@@ -8,9 +8,8 @@ const sumFor = (budget: Budget, alloc: Allocation) => MODELS.reduce((s, d, i) =>
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
 const PIXELS = MODELS.map((d) => {
-  const n = parseInt(d.color.slice(1), 16);
-  const alpha = Math.round(255 * (0.35 + 0.65 * ((d.intelligence - 38) / 24)));
-  return ((alpha << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+  const [r, g, b] = modelRgb(d);
+  return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 });
 
 interface PointerState {

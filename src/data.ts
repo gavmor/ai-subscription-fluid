@@ -194,3 +194,40 @@ export function initialDollars(budget: Budget): number {
 export function particlesPerMonth(model: ModelFluid, budget: Budget, share: number, totalParticles: number, sum: number): number {
   return Math.round((totalParticles * monthlyTokens(model, budget) * share) / sum);
 }
+
+
+/**
+ * Intelligence is brightness: opaque HSL lightness scaled across the
+ * model's intelligence range, provider hue and saturation preserved.
+ * (Alpha was rejected: overlapping particles composite, so apparent
+ * brightness also encoded local density. Saturation was rejected:
+ * ordering by saturation is weak and low-end models lose provider hue.)
+ */
+export function modelColor(model: ModelFluid): string {
+  const n = parseInt(model.color.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = (((g - b) / d) % 6 + 6) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  const l0 = (mx + mn) / 2;
+  const sat = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  const t = Math.max(0, Math.min(1, (model.intelligence - 34) / 28));
+  const lightness = 20 + 48 * t;
+  return `hsl(${h.toFixed(0)}, ${(sat * 100).toFixed(0)}%, ${lightness.toFixed(0)}%)`;
+}
+
+export function modelRgb(model: ModelFluid): [number, number, number] {
+  const m = modelColor(model).match(/hsl\((\d+), (\d+)%, (\d+)%\)/)!;
+  const h = Number(m[1]) / 360, sat = Number(m[2]) / 100, li = Number(m[3]) / 100;
+  const c = (1 - Math.abs(2 * li - 1)) * sat;
+  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+  const mm = li - c / 2;
+  const seg = Math.floor(h * 6) % 6;
+  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][seg];
+  return rgb.map((v) => Math.round((v + mm) * 255)) as [number, number, number];
+}
