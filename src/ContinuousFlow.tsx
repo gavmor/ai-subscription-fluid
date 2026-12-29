@@ -211,7 +211,7 @@ function makePalette(modelIdx: number): LanePalette {
 }
 
 
-const THUMB_COLORS: Record<string, string> = { S: '#d9b380', '#': '#9aa3ad', B: '#4b5563' };
+const THUMB_COLORS: Record<string, string> = { S: '#e3cb9d', '#': '#949ca8', B: '#3b4554' };
 
 function ObstacleThumb({ grid }: { grid: readonly string[] }) {
   const cells: { x: number; y: number; fill: string }[] = [];
@@ -898,6 +898,20 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                   </button>
                 ))}
               </Group>
+              <Group gap="sm" wrap="wrap" mt={6} aria-label="Obstacle materials legend">
+                {OBSTACLE_MATERIALS.map((m) => {
+                  const pct = Math.round((materialShares[m.id] ?? 0) * 100);
+                  const wear = m.wearMultiplier >= 1 ? `${m.wearMultiplier}× wear` : `${m.wearMultiplier}× wear — nearly impervious`;
+                  return (
+                    <Group key={m.id} gap={5} wrap="nowrap">
+                      <span class="swatch-square" style={{ background: m.swatchHex }} />
+                      <Text size="xs" c="dimmed" className="num-cell">
+                        {m.label} · {wear} · {pct}%
+                      </Text>
+                    </Group>
+                  );
+                })}
+              </Group>
             </div>
             <NativeSelect
               size="xs"
@@ -946,21 +960,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
 
             <Divider />
 
-            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-              <Group gap="sm" wrap="wrap">
-                {OBSTACLE_MATERIALS.map((m) => {
-                  const pct = Math.round((materialShares[m.id] ?? 0) * 100);
-                  return (
-                    <Group key={m.id} gap={5} wrap="nowrap">
-                      <span class="swatch-square" style={{ background: m.swatchHex }} />
-                      <Text size="xs" c="dimmed" className="num-cell">
-                        {m.label} ({m.wearMultiplier}× · {pct}%)
-                      </Text>
-                    </Group>
-                  );
-                })}
-              </Group>
-              <Group gap="xs" wrap="wrap">
+            <Group justify="flex-end" gap="xs" wrap="wrap">
                 <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>
                   Reset
                 </Button>
@@ -970,7 +970,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                 <Button variant="default" size="xs" onClick={toggleFullscreen}>
                   {fullscreen ? 'Exit full screen' : 'Full screen'}
                 </Button>
-              </Group>
             </Group>
           </Stack>
         </Paper>
