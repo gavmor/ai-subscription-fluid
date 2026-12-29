@@ -274,7 +274,7 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   for (const s of [d0, d1]) assert.ok(Math.abs(s[0] + s[1] + s[2] - 1) < 1e-9);
   assert.deepEqual(scrubShares([1, 0, 0], 0, 0.4), [0.4, 0.3, 0.3], 'zero ratio splits evenly');
   const alloc = defaultAllocation();
-  assert.ok(Math.abs(shareFor(0, 20, alloc) - 1 / 3) < 1e-9, 'Google pool split in thirds');
+  assert.ok(Math.abs(shareFor(0, 20, alloc) - 1 / 4) < 1e-9, 'Google pool split in quarters (incl. Helium)');
   assert.equal(shareFor(10, 20, alloc), 1, 'single-model provider holds whole budget');
   assert.equal(shareFor(9, 20, alloc), 0, 'Fable not in Claude Pro pool');
   assert.ok(Math.abs(shareFor(9, 200, alloc) - 1 / 4) < 1e-9, 'Fable joins Claude Ultra pool, four-way split with Haiku');

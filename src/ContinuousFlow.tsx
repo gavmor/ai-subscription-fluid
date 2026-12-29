@@ -75,12 +75,13 @@ const BRUSH_HINTS: Record<FlowBrushMode, string> = {
   compact: 'Swipe to vacuum spent fluid & sludge clogging a pit without touching fresh fluid or rock.',
 };
 
+const idx = (name: string) => MODELS.findIndex((m) => m.name === name);
 const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
-  { label: 'Solo (Hydrogen)', models: [0] },
-  { label: 'Duel', models: [9, 5] },
-  { label: 'Default', models: [9, 0, 5] },
-  { label: 'Frontier', models: [1, 5, 8] },
-  { label: 'Ladder', models: [6, 7, 8] },
+  { label: 'Solo (Hydrogen)', models: [idx('Hydrogen')] },
+  { label: 'Duel', models: [idx('DeepSeek'), idx('Astra')] },
+  { label: 'Default', models: [idx('DeepSeek'), idx('Hydrogen'), idx('Astra')] },
+  { label: 'Frontier', models: [idx('Neon'), idx('Astra'), idx('Fable')] },
+  { label: 'Ladder', models: [idx('Sonnet'), idx('Opus'), idx('Fable')] },
 ];
 
 function packAbgr(r: number, g: number, b: number, a = 255): number {

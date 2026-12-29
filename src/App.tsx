@@ -192,8 +192,8 @@ export function App() {
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> {budget === 20
-                ? 'At $20/month with equal splits, Haiku is the tank: a third of Claude Pro at Haiku prices is 1.48B tokens/month, dwarfing DeepSeek\u2019s literal $20 (122M), Terra (99M) and Sonnet (74M). Cheap-model volume is what a shared pool mostly is; drag Anthropic\u2019s scrubbers to see the frontier models emerge.'
-                : 'At $200/month with equal splits, Haiku still dominates: a quarter of Claude Ultra at Haiku prices is 10.7B tokens/month, against DeepSeek\u2019s literal $200 (1.22B) and Hydrogen\u2019s third of Ultra (1.05B). Fable\u2019s quarter, under its 50% cap, is 67M.'}
+                ? 'At $20/month with equal splits, Haiku is the tank: a third of Claude Pro at Haiku prices is 1.48B tokens/month, dwarfing DeepSeek\u2019s literal $20 (122M), Luna\u2019s quarter of Plus (742M) and Sonnet (74M). Cheap-model volume is what a shared pool mostly is; drag Anthropic\u2019s scrubbers to see the frontier models emerge.'
+                : 'At $200/month with equal splits, Haiku still dominates: a quarter of Claude Ultra at Haiku prices is 10.7B tokens/month, against DeepSeek\u2019s literal $200 (1.22B) and Luna\u2019s quarter of Pro 200 (4.98B). Fable\u2019s quarter, under its 50% cap, is 67M.'}
             </Text>
           </Stack>
         </section>

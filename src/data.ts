@@ -104,6 +104,15 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, blendedPrice: 4, color: '#4d4d4d', terms: {
     20: { plan: 'Cloud Pro credits', sessionCapShare: 1, tokensPerDollar: 0.75 },
     200: { plan: 'Cloud Max + credits', sessionCapShare: 1, tokensPerDollar: 0.5 } } },
+  // Luna is in every ChatGPT pool; Helium succeeded Hydrogen as Google's
+  // everyday model (same price, Intel 55 vs 50). Helium's Antigravity
+  // quota weight is unmeasured; modelled at Hydrogen's 1x.
+  { provider: 'OpenAI', name: 'Luna', intelligence: 24, blendedPrice: 0.2, color: '#2e7d6b', terms: {
+    20: { plan: 'ChatGPT Plus', tokensPerDollar: 148.417 },
+    200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 99.5585 } } },
+  { provider: 'Google', name: 'Helium', intelligence: 55, blendedPrice: 3, color: '#3a6bc2', terms: {
+    20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
+    200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -217,7 +226,7 @@ export function modelRgb(model: ModelFluid): [number, number, number] {
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s2;
   const chroma = Math.hypot(A, B);
   const hue = Math.atan2(B, A);
-  const t = Math.max(0, Math.min(1, (model.intelligence - 34) / 28));
+  const t = Math.max(0, Math.min(1, (model.intelligence - 24) / 38));
   const L = 0.32 + 0.48 * t;
   void L0;
   const a2 = chroma * Math.cos(hue), b2 = chroma * Math.sin(hue);
