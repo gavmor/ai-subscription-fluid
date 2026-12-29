@@ -536,3 +536,23 @@ footer a {
     border-width: 3px;
   }
 }
+
+
+.obstacle-thumb {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--mantine-color-default-border, #ced4da);
+  border-radius: 6px;
+  background: #101418;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.obstacle-thumb:hover {
+  border-color: var(--mantine-color-blue-5, #339af0);
+}
+
+.obstacle-thumb-active {
+  border-color: var(--mantine-color-blue-6, #228be6);
+  box-shadow: 0 0 0 2px var(--mantine-color-blue-6, #228be6);
+}

@@ -58,11 +58,6 @@ const modelSelectData = (budget: Budget) => MODELS.map((m, i) => ({
   label: `${m.name} (${planTerms(m, budget).plan})`,
 }));
 
-const OBSTACLE_SELECT_DATA = OBSTACLE_PRESETS.map((p) => ({
-  value: p.id,
-  label: p.label,
-}));
-
 const COMPOSITION_SELECT_DATA = COMPOSITION_PRESETS.map((p) => ({
   value: p.id,
   label: p.label,
@@ -212,6 +207,25 @@ function makePalette(modelIdx: number): LanePalette {
     spentPx: packAbgr(spentR, spentG, spentB, 215),
     color: modelColor(MODELS[modelIdx]),
   };
+}
+
+
+const THUMB_COLORS: Record<string, string> = { S: '#d9b380', '#': '#9aa3ad', B: '#4b5563' };
+
+function ObstacleThumb({ grid }: { grid: readonly string[] }) {
+  const cells: { x: number; y: number; fill: string }[] = [];
+  grid.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (THUMB_COLORS[ch]) cells.push({ x, y, fill: THUMB_COLORS[ch] });
+    });
+  });
+  return (
+    <svg viewBox="0 0 32 42" width="30" height="40" aria-hidden="true">
+      {cells.map((c, i) => (
+        <rect key={i} x={c.x} y={c.y} width="1.05" height="1.05" fill={c.fill} />
+      ))}
+    </svg>
+  );
 }
 
 export interface ContinuousFlowProps {
@@ -859,34 +873,41 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               })}
             </SimpleGrid>
 
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-              <NativeSelect
-                size="xs"
-                label={
-                  <Group gap={6} wrap="nowrap">
-                    <span>Obstacle shape</span>
-                    {activeObstacle.loadBearing && (
-                      <Badge size="xs" variant="light" color="orange">Load-bearing</Badge>
-                    )}
-                  </Group>
-                }
-                value={obstacle}
-                data={OBSTACLE_SELECT_DATA}
-                onChange={(e: { currentTarget: HTMLSelectElement }) =>
-                  void setObstacle(e.currentTarget.value as ObstacleId)
-                }
-              />
-              <NativeSelect
-                size="xs"
-                label="Material composition"
-                title={activeComposition.description}
-                value={composition}
-                data={COMPOSITION_SELECT_DATA}
-                onChange={(e: { currentTarget: HTMLSelectElement }) =>
-                  void setComposition(e.currentTarget.value as CompositionId)
-                }
-              />
-            </SimpleGrid>
+            <div>
+              <Group gap={6} wrap="nowrap" mb={4}>
+                <Text size="xs" fw={500}>Obstacle shape</Text>
+                <Text size="xs" c="dimmed">{activeObstacle.label}</Text>
+                {activeObstacle.loadBearing && (
+                  <Badge size="xs" variant="light" color="orange">Load-bearing</Badge>
+                )}
+              </Group>
+              <Group gap={6} wrap="wrap" role="radiogroup" aria-label="Obstacle shape">
+                {OBSTACLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={obstacle === preset.id}
+                    aria-label={preset.label}
+                    title={`${preset.label} — ${preset.tagline}`}
+                    class={obstacle === preset.id ? 'obstacle-thumb obstacle-thumb-active' : 'obstacle-thumb'}
+                    onClick={() => void setObstacle(preset.id)}
+                  >
+                    <ObstacleThumb grid={preset.grid} />
+                  </button>
+                ))}
+              </Group>
+            </div>
+            <NativeSelect
+              size="xs"
+              label="Material composition"
+              title={activeComposition.description}
+              value={composition}
+              data={COMPOSITION_SELECT_DATA}
+              onChange={(e: { currentTarget: HTMLSelectElement }) =>
+                void setComposition(e.currentTarget.value as CompositionId)
+              }
+            />
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="sm" align="center" wrap="wrap">
