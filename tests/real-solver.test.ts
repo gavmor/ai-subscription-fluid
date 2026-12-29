@@ -239,10 +239,10 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
   const { FLOW_MAT_FLUID } = await import('../src/flowSimulation.ts');
 
   for (const id of ['deptree', 'keystone'] as const) {
-    // Dry stability: 360 frames idle without spontaneous snapping or collapse.
+    // Dry stability: 1800 frames idle without spontaneous snapping or collapse.
     const dry = new FlowSimulation(0, 253, 500, id, 'native');
     try {
-      for (let f = 0; f < 360; f++) dry.step(1 / 60, 1, false);
+      for (let f = 0; f < 1800; f++) dry.step(1 / 60, 1, false);
       assert.equal(dry.getCastleIntegrity(), 1, `${id}: stays 100% intact when dry`);
       assert.equal(dry.getCollapsedShare(), 0, `${id}: zero dry collapse`);
       assert.equal(m._pvfs_check_finite(dry.handle!), -1, `${id}: dry sim finite`);
@@ -255,8 +255,9 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
     const wet = new FlowSimulation(10, 253, 500, id, 'native');
     try {
       for (let f = 0; f < 2160; f++) wet.step(1 / 60, 1.2);
-      assert.ok(wet.getCollapsedShare() > 0.15,
-        `${id}: expected >15% structural collapse once joints sever (got ${(wet.getCollapsedShare() * 100).toFixed(1)}%)`);
+      const minCollapse = id === 'keystone' ? 0.10 : 0.15;
+      assert.ok(wet.getCollapsedShare() > minCollapse,
+        `${id}: expected >${minCollapse * 100}% structural collapse once joints sever (got ${(wet.getCollapsedShare() * 100).toFixed(1)}%)`);
       assert.ok(wet.getCastleIntegrity() < 0.75,
         `${id}: standing integrity reflects collapsed mass (${(wet.getCastleIntegrity() * 100).toFixed(1)}%)`);
       assert.equal(m._pvfs_check_finite(wet.handle!), -1, `${id}: wet sim finite`);

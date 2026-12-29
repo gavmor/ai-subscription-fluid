@@ -555,7 +555,7 @@ export const OBSTACLE_PRESETS: readonly ObstaclePreset[] = [
     label: 'Keystone arch (collapsing)',
     tagline: 'Unlocked arch span and sandstone tower braced between locked piers by a central keystone.',
     loadBearing: true,
-    isAnchor: (x, y) => y >= 15 && (x <= 5 || x >= 26),
+    isAnchor: (x, y) => y >= 15 && (x <= 7 || x >= 24),
     grid: KEYSTONE_GRID,
   },
 ];
