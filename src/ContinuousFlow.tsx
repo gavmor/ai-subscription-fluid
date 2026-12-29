@@ -82,10 +82,10 @@ const BRUSH_HINTS: Record<FlowBrushMode, string> = {
 
 const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
   { label: 'Solo (Hydrogen)', models: [0] },
-  { label: 'Duel (DeepSeek · Astra)', models: [9, 5] },
-  { label: 'Default (DeepSeek · Hydrogen · Astra)', models: [9, 0, 5] },
-  { label: 'Frontier sprint (Neon · Astra · Fable)', models: [1, 5, 8] },
-  { label: 'Anthropic ladder (Sonnet · Opus · Fable)', models: [6, 7, 8] },
+  { label: 'Duel', models: [9, 5] },
+  { label: 'Default', models: [9, 0, 5] },
+  { label: 'Frontier', models: [1, 5, 8] },
+  { label: 'Ladder', models: [6, 7, 8] },
 ];
 
 function packAbgr(r: number, g: number, b: number, a = 255): number {
@@ -787,11 +787,11 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
         <div class="gui-host" ref={guiHost} />
 
         <Paper withBorder radius="sm" p="sm" mt="sm" className="control-panel flow-controls">
-          <Stack gap="sm">
+          <Stack gap="xs">
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="xs" align="center">
                 <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                  Quota &amp; Corrosion Controls
+                  Lanes &amp; castle
                 </Text>
                 <Badge size="xs" variant="light" color="gray" className="num-cell">
                   <span ref={statsRef}>—</span>
@@ -823,7 +823,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               </Group>
             </Group>
 
-            <SimpleGrid cols={{ base: 1, sm: Math.min(laneCount, 3) }} spacing="xs">
+            <SimpleGrid cols={{ base: Math.min(laneCount, 2), sm: Math.min(laneCount, 3) }} spacing="xs">
               {models.map((modelIdx, lane) => {
                 const mod = MODELS[modelIdx] ?? MODELS[0];
                 return (
@@ -870,7 +870,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                     )}
                   </Group>
                 }
-                description={activeObstacle.tagline}
                 value={obstacle}
                 data={OBSTACLE_SELECT_DATA}
                 onChange={(e: { currentTarget: HTMLSelectElement }) =>
@@ -880,7 +879,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               <NativeSelect
                 size="xs"
                 label="Material composition"
-                description={activeComposition.description}
+                title={activeComposition.description}
                 value={composition}
                 data={COMPOSITION_SELECT_DATA}
                 onChange={(e: { currentTarget: HTMLSelectElement }) =>
@@ -891,7 +890,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="sm" align="center" wrap="wrap">
-                <Text size="xs" fw={500}>Prompt brush</Text>
+                <Text size="xs" fw={500} title={BRUSH_HINTS[brush]}>Prompt brush</Text>
                 <SegmentedControl
                   size="xs"
                   value={brush}
@@ -902,22 +901,16 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               {laneCount > 1 && (
                 <Switch
                   size="xs"
-                  label={`Mirror brush across ${laneCount} lanes`}
+                  label="Mirror brush"
                   checked={mirrorBrush}
                   onChange={(e: { currentTarget: HTMLInputElement }) => setMirrorBrush(e.currentTarget.checked)}
                 />
               )}
             </Group>
-            <Text size="xs" c="dimmed" mt={-6}>
-              {BRUSH_HINTS[brush]}
-            </Text>
-
-            <div>
-              <Group justify="space-between" mb={4}>
-                <Text size="xs" fw={500}>Inlet jet velocity</Text>
-                <Badge size="xs" variant="light" color="gray">{velocity.toFixed(1)}×</Badge>
-              </Group>
+            <Group gap="sm" align="center" wrap="nowrap">
+              <Text size="xs" fw={500} style={{ whiteSpace: 'nowrap' }}>Jet velocity</Text>
               <Slider
+                style={{ flex: 1 }}
                 size="sm"
                 min={0.5}
                 max={2}
@@ -926,11 +919,13 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                 label={(v: number) => `${v.toFixed(1)}×`}
                 onChange={(v: number) => void setVelocity(v)}
               />
-            </div>
+              <Badge size="xs" variant="light" color="gray">{velocity.toFixed(1)}×</Badge>
+            </Group>
 
             <Divider />
 
-            <Group gap="sm" wrap="wrap">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="sm" wrap="wrap">
                 {OBSTACLE_MATERIALS.map((m) => {
                   const pct = Math.round((materialShares[m.id] ?? 0) * 100);
                   return (
@@ -942,9 +937,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                     </Group>
                   );
                 })}
-            </Group>
-            <Divider />
-            <Group justify="flex-end" gap="xs" wrap="wrap">
+              </Group>
+              <Group gap="xs" wrap="wrap">
                 <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>
                   Reset
                 </Button>
@@ -954,6 +948,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                 <Button variant="default" size="xs" onClick={toggleFullscreen}>
                   {fullscreen ? 'Exit full screen' : 'Full screen'}
                 </Button>
+              </Group>
             </Group>
           </Stack>
         </Paper>
