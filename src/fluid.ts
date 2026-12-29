@@ -252,7 +252,7 @@ export class FluidTank {
     Module._pvfs_set_max_particles!(sim, MAX_PARTICLES);
     for (const d of MODELS) {
       for (let bin = 0; bin < INTEL_BINS; bin++) {
-        Module._pvfs_add_material!(sim, this.mass(binIntelligence(d, bin)), 2.0, 0.25, 0.25);
+        Module._pvfs_add_material!(sim, this.mass(binIntelligence(d, bin)), 2.0, 0.10, 0.10);
       }
     }
     Module._pvfs_set_parameters!(
