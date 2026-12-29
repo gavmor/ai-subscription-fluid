@@ -179,8 +179,9 @@ export function App() {
               <strong>7-day weekly pool</strong> (Tier 2). You can burst at full throughput inside
               one session until the 5-hour bar empties, cool down until the next session opens, and
               repeat—until consecutive heavy sessions drain the 7-day weekly pool and lock the
-              nozzle out until the week resets. Pay-as-you-go APIs behave the opposite way: no
-              session wall and no weekly cap, just a steady stream paced by your spend.
+              nozzle out until the week resets. For a commensurate comparison, pay-as-you-go
+              lanes cap at the dollar equivalent: the same session share of the same weekly
+              dollar slice, at the same emit rate — no lane wins by pouring faster.
             </Text>
 
             <Text className="prose">
@@ -370,10 +371,10 @@ export function App() {
 
               <Paper withBorder radius="md" p="md">
                 <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>02 · Uptime vs. Bite</Text>
-                <Title order={4} mb="xs">Pay-as-you-go never stalls, but deflects off bones</Title>
+                <Title order={4} mb="xs">Dollar-capped pay-as-you-go deflects off bones</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
-                  DeepSeek&apos;s uncapped stream quietly overtakes capped frontier bursts on soft
-                  cladding simply by never entering session or weekly cooldown—yet its 0.35× potency
+                  DeepSeek&apos;s dollar-capped stream competes on volume alone on soft
+                  cladding—yet its 0.35× potency
                   neutralizes rapidly once it hits the 0.015×-wear iron-granite skeleton.
                 </Text>
               </Paper>
