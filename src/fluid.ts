@@ -7,12 +7,13 @@ const MAX_PARTICLES = 70_000;
 const sumFor = (budget: Budget, alloc: Allocation) => MODELS.reduce((s, d, i) => s + monthlyTokens(d, budget) * shareFor(i, budget, alloc), 0);
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
-const PIXELS = MODELS.flatMap((d) =>
+const pixelsFor = () => MODELS.flatMap((d) =>
   Array.from({ length: INTEL_BINS }, (_, bin) => {
     const [r, g, b] = modelRgb(d, binIntelligence(d, bin));
     return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
   }),
 );
+let PIXELS = pixelsFor();
 
 interface PointerState {
   x: number;
@@ -112,6 +113,11 @@ export class FluidTank {
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     if (this.sim !== null) Module._pvfs_delete_sim?.(this.sim);
     this.sim = null;
+  }
+
+  refreshIntelMode(): void {
+    PIXELS = pixelsFor();
+    if (this.sim !== null) this.init();
   }
 
   setCreamRises(creamRises: boolean): void {

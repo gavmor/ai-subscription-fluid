@@ -1,4 +1,4 @@
-import { MODELS, monthlyTokens, planTerms, type Budget, type ModelFluid, INTEL_BINS } from './data';
+import { MODELS, getIntelMode, monthlyTokens, planTerms, type Budget, type ModelFluid, INTEL_BINS } from './data';
 import {
   FLOW_MAT_BONE,
   FLOW_MAT_FLUID,
@@ -195,7 +195,8 @@ export function modelCorrosionPower(intelligence: number): number {
 }
 
 /** Expected corrosion power over the model's intelligence distribution. */
-export function expectedCorrosionPower(model: { intelMetalog: [number, number, number] }): number {
+export function expectedCorrosionPower(model: ModelFluid): number {
+  if (getIntelMode() === 'mean') return modelCorrosionPower(model.intelligence);
   let sum = 0;
   for (let bin = 0; bin < INTEL_BINS; bin++) {
     const [a1, a2, a3] = model.intelMetalog;

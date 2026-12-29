@@ -29,7 +29,7 @@ import {
 } from './accelerometer';
 import {
   MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, type GooglePool,
-  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor, intelP10P90 } from './data';
+  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor, intelP10P90, setIntelMode, type IntelMode } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -48,6 +48,7 @@ export function App() {
   const ratiosRef = useRef({ tank: 1, flow: 0 });
   const [activeExperiment, setActiveExperiment] = useState<'tank' | 'flow' | null>('tank');
   const [budget, setBudget] = useState<Budget>(20);
+  const [intelMode, setIntelModeState] = useState<IntelMode>('metalog');
   const [googlePool, setPool] = useState<GooglePool>('third-party');
   setGooglePool(googlePool);
   const [allocation, setAllocation] = useState<Allocation>(() => defaultAllocation());
@@ -168,6 +169,16 @@ export function App() {
                     ]}
                     aria-label="Monthly budget per provider"
                   />
+                  <SegmentedControl
+                    size="xs"
+                    value={intelMode}
+                    onChange={(v: string) => { setIntelMode(v as IntelMode); setIntelModeState(v as IntelMode); }}
+                    data={[
+                      { label: 'Intelligence: Metalog', value: 'metalog' },
+                      { label: 'Mean', value: 'mean' },
+                    ]}
+                    aria-label="Intelligence representation"
+                  />
                   <Switch
                     size="xs"
                     label="Google: third-party-apps pool"
@@ -188,6 +199,7 @@ export function App() {
               onVisibilityRatio={onTankRatio}
               budget={budget}
               allocation={allocation}
+              intelMode={intelMode}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
@@ -263,6 +275,7 @@ export function App() {
               onVisibilityRatio={onFlowRatio}
               budget={budget}
               allocation={allocation}
+              intelMode={intelMode}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
@@ -502,12 +515,14 @@ function TankExperiment({
   budget,
   allocation,
   googlePool,
+  intelMode,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
   budget: Budget;
   allocation: Allocation;
   googlePool: GooglePool;
+  intelMode: IntelMode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -545,6 +560,10 @@ function TankExperiment({
   useEffect(() => {
     tankRef.current?.setCreamRises(creamRises);
   }, [creamRises]);
+
+  useEffect(() => {
+    tankRef.current?.refreshIntelMode();
+  }, [intelMode]);
 
   useEffect(() => {
     tankRef.current?.setBudget(budget);

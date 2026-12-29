@@ -261,9 +261,13 @@ export function sampleIntelligence(model: ModelFluid, u: number): number {
 }
 
 export const INTEL_BINS = 7;
+export type IntelMode = 'metalog' | 'mean';
+let intelMode: IntelMode = 'metalog';
+export function setIntelMode(mode: IntelMode): void { intelMode = mode; }
+export function getIntelMode(): IntelMode { return intelMode; }
 /** Representative intelligence per equal-probability bin (bin centres). */
 export function binIntelligence(model: ModelFluid, bin: number): number {
-  return sampleIntelligence(model, (bin + 0.5) / INTEL_BINS);
+  return intelMode === 'mean' ? model.intelligence : sampleIntelligence(model, (bin + 0.5) / INTEL_BINS);
 }
 export function intelP10P90(model: ModelFluid): [number, number] {
   return [sampleIntelligence(model, 0.1), sampleIntelligence(model, 0.9)];

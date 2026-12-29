@@ -236,11 +236,12 @@ export interface ContinuousFlowProps {
   onVisibilityRatio?: (ratio: number) => void;
   budget?: Budget;
   allocation?: Allocation;
+  intelMode?: string;
 }
 
 const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
-export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, allocation = defaultAllocation() }: ContinuousFlowProps = {}) {
+export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, allocation = defaultAllocation(), intelMode = 'metalog' }: ContinuousFlowProps = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
@@ -717,7 +718,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       for (const s of simulations) s.destroy();
       simsRef.current = [];
     };
-  }, [modelsKey, obstacle, composition, resetTick, budget, allocation]);
+  }, [modelsKey, obstacle, composition, resetTick, budget, allocation, intelMode]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
