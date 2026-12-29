@@ -140,26 +140,23 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
   // Commensurate caps: subscriptions share a uniform session share
   // (0.25, Google's measured 5h/weekly ratio, unless a real cap is
   // known: Fable 0.5, Ollama credits 1); pay-as-you-go caps monthly
-  // only, at the dollar equivalent of the subscription. Everyone
-  // pours at the same universal emit rate, so delivery speed never
-  // encodes quota size.
+  // only, at the dollar equivalent of the subscription, paced evenly
+  // across the month. Subscriptions pour at the universal burst rate.
   const emitRate = BURST_PARTICLES_PER_SECOND;
   if (terms.payAsYouGo) {
-    // Monthly cap only, matching the pay schedule: the whole month's
-    // dollar-equivalent volume is spendable at the universal emit rate,
-    // with no session or weekly wall; the next month refills it.
+    // Monthly cap only, matching the pay schedule, paced evenly across
+    // the month: no session or weekly wall, no front-loaded lockout.
     const monthParticles = Math.max(1, Math.round(monthlyTokens(model, budget) * allocShare * scale));
     const monthWindow = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
-    const burst = Math.min(monthWindow, monthParticles / emitRate);
     return {
       payAsYouGo: true,
       weekParticles: monthParticles,
       sessionParticles: monthParticles,
-      emitRate,
-      sessionBurstDuration: burst,
+      emitRate: monthParticles / monthWindow,
+      sessionBurstDuration: monthWindow,
       sessionCooldownDuration: 0,
       sessionsToExhaustWeek: 1,
-      weeklyLockoutDuration: Math.max(0, monthWindow - burst),
+      weeklyLockoutDuration: 0,
       sessionWindow: monthWindow,
       weekWindow: monthWindow,
     };

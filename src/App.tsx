@@ -358,7 +358,7 @@ export function App() {
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {q.payAsYouGo
-                              ? `monthly cap only · ${q.sessionBurstDuration.toFixed(0)}s pour, then ${q.weeklyLockoutDuration.toFixed(0)}s to next month`
+                              ? `monthly cap only · paced across the month`
                               : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
                           </Table.Td>
                         </Table.Tr>

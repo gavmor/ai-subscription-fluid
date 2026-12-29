@@ -130,7 +130,7 @@ test('pay-as-you-go caps monthly only, at the dollar equivalent', () => {
   const mock = mockModule();
   const spec = modelQuota(DEEPSEEK);
   assert.equal(spec.payAsYouGo, true);
-  assert.equal(spec.emitRate, 80, 'universal emit rate');
+  assert.ok(Math.abs(spec.emitRate * spec.weekWindow - spec.weekParticles) < 1, 'paced evenly across the month');
   assert.equal(spec.sessionParticles, spec.weekParticles, 'no session wall: whole month spendable');
   assert.equal(spec.sessionCooldownDuration, 0, 'no hourly cap');
   assert.ok(Math.abs(spec.weekWindow - WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH) < 1e-9, 'monthly window');
@@ -147,7 +147,7 @@ test('pay-as-you-go caps monthly only, at the dollar equivalent', () => {
       if (st === 'weekly_cap') sawMonthlyCap = true;
     }
     assert.equal(sawCooldown, false, 'never session-cools');
-    assert.equal(sawMonthlyCap, true, 'hits the monthly cap');
+    assert.equal(sawMonthlyCap, false, 'paced: never locks out');
     const after = flow.getQuotaStatus();
     assert.ok(Math.abs(after.emittedTotal - spec.weekParticles) <= 2,
       `expected ~${spec.weekParticles} particles over the month, got ${after.emittedTotal}`);
