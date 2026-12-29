@@ -152,11 +152,12 @@ export function monthlyTokens(model: ModelFluid, budget: Budget): number {
  */
 export type Allocation = Record<Budget, Record<string, number[]>>;
 
-/** Indices of a provider's models that are in its pool at this budget. */
+/** Indices of a provider's pool models at this budget, ordered by intelligence ascending. */
 export function poolModels(provider: string, budget: Budget): number[] {
   return MODELS
     .map((m, i) => ({ m, i }))
     .filter(({ m }) => m.provider === provider && planTerms(m, budget).inPool !== false)
+    .sort((a, b) => a.m.intelligence - b.m.intelligence)
     .map(({ i }) => i);
 }
 
