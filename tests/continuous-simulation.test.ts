@@ -246,8 +246,13 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   for (const s of [d0, d1]) assert.ok(Math.abs(s[0] + s[1] + s[2] - 1) < 1e-9);
   assert.deepEqual(scrubShares([1, 0, 0], 0, 0.4), [0.4, 0.3, 0.3], 'zero ratio splits evenly');
   const alloc = defaultAllocation();
-  assert.ok(Math.abs(shareFor(0, alloc) - 1 / 3) < 1e-9, 'Google pool split in thirds');
-  assert.equal(shareFor(9, alloc), 1, 'single-model provider holds whole budget');
+  assert.ok(Math.abs(shareFor(0, 20, alloc) - 1 / 3) < 1e-9, 'Google pool split in thirds');
+  assert.equal(shareFor(9, 20, alloc), 1, 'single-model provider holds whole budget');
+  assert.equal(shareFor(8, 20, alloc), 0, 'Fable not in Claude Pro pool');
+  assert.ok(Math.abs(shareFor(8, 200, alloc) - 1 / 4) < 1e-9, 'Fable joins Claude Ultra pool, four-way split with Haiku');
+  assert.ok(Math.abs(shareFor(13, 20, alloc) - 1 / 3) < 1e-9, 'Haiku in Claude Pro pool');
+  const four = scrubShares([0.25, 0.25, 0.25, 0.25], 1, 0.8);
+  assert.ok(Math.abs(four[0] + four[1] - 0.8) < 1e-9 && Math.abs(four[2] - four[3]) < 1e-9, 'four-way scrub preserves both ratios');
   assert.equal(initialDollars(20), 140, 'seven providers x $20');
   assert.equal(initialDollars(200), 1400);
 });

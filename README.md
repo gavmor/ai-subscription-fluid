@@ -42,8 +42,8 @@ Thirteen AI models rendered as immiscible fluids in a tank.
 - The initial tank is **$140 of inference**: an equal monthly budget
   for each of seven providers, with a **$20/mo / $200/mo toggle** and
   **two-scrubber ratio-preserving sliders** splitting each multi-model
-  provider's budget across its models (equal thirds by default; drag a
-  divider and the other two shares keep their ratio), so no pool is
+  provider's budget across its pool models (equal splits by default;
+  drag a divider and the other shares keep their ratios), so no pool is
   counted once per model
   (best plan that fits the budget: at $20 Google AI Pro / ChatGPT Plus /
   Claude Pro with Fable on usage credits at list; at $200 Ultra 20x /
@@ -58,7 +58,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   gravity via `react-use`'s `useMotion` + `@mantine/hooks`'s `useOrientation`).
   The menu starts closed on phone-sized screens.
 
-Caveats: equal monthly budget for every model ($20 or $200 toggle); at $20 Fable is not included on Claude Pro, so its budget buys usage credits at list price, and at $200 it is capped at half of Claude Ultra's weekly pool;
+Caveats: equal monthly budget per provider ($20 or $200 toggle); Fable is not in Claude Pro's pool at $20 (usage credits only, extra beyond the fee) and joins at $200 capped at half of Claude Ultra's weekly pool; Carbon is in Antigravity's shared Gemini pool on paid Pro and Ultra; Haiku is in every Claude pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
 (quota weight unmeasured). Added 2026-12-28, one representative model each:
 Mistral 5 Flash (Intel 37) at API pay-as-you-go 1.0x on $0.21/$0.60;

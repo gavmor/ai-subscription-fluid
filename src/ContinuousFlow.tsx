@@ -697,7 +697,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / numLanes);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget, shareFor(idx, allocation)));
+      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget, shareFor(idx, budget, allocation)));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };

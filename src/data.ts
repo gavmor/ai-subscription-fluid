@@ -7,6 +7,8 @@ export interface PlanTerms {
   payAsYouGo?: boolean;
   /** Share of a model's weekly budget spendable in one short (5h) burst session. */
   sessionCapShare?: number;
+  /** False when the model is not in this plan's pool at all (Fable on Claude Pro: usage credits only, extra beyond the fee). */
+  inPool?: boolean;
   /** Hypothetical exclusive-use million tokens per fee dollar. */
   tokensPerDollar: number;
 }
@@ -62,7 +64,7 @@ export const MODELS: ModelFluid[] = [
     20: { plan: 'Claude Pro', sessionCapShare: 0.30, tokensPerDollar: 5.5521 },
     200: { plan: 'Claude Ultra', sessionCapShare: 0.30, tokensPerDollar: 5.3466 } } },
   { provider: 'Anthropic', name: 'Fable', intelligence: 62, blendedPrice: 16, color: '#c25e3a', terms: {
-    20: { plan: 'usage credits at list', payAsYouGo: true, tokensPerDollar: 0.0625 },
+    20: { plan: 'not in Claude Pro (credits only)', payAsYouGo: true, inPool: false, tokensPerDollar: 0.0625 },
     200: { plan: 'Claude Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366 } } },
   { provider: 'compute.cheap', name: 'DeepSeek', intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3', terms: {
     20: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938 },
@@ -76,6 +78,10 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, blendedPrice: 4, color: '#4d4d4d', terms: {
     20: { plan: 'Cloud Pro credits', sessionCapShare: 1, tokensPerDollar: 0.75 },
     200: { plan: 'Cloud Max + credits', sessionCapShare: 1, tokensPerDollar: 0.5 } } },
+  // Haiku is in every Claude plan's pool; appended last to keep indices stable.
+  { provider: 'Anthropic', name: 'Haiku', intelligence: 34, blendedPrice: 0.2, color: '#c25e3a', terms: {
+    20: { plan: 'Claude Pro', sessionCapShare: 0.25, tokensPerDollar: 222.0833 },
+    200: { plan: 'Claude Ultra', sessionCapShare: 0.25, tokensPerDollar: 213.8667 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -107,43 +113,54 @@ export function monthlyTokens(model: ModelFluid, budget: Budget): number {
 }
 
 /**
- * How each provider's one monthly budget is split across its models:
- * shares per provider, aligned with that provider's MODELS order,
- * summing to 1. Single-model providers always hold [1]. This replaces
- * the all-one-model exclusive-use representation: a shared pool is
- * bought once and divided, not counted once per model.
+ * How each provider's one monthly budget is split across the models
+ * in its pool at that budget: shares per provider aligned with
+ * poolModels(), summing to 1. Models not in the pool (Fable on
+ * Claude Pro) hold no share. A shared pool is bought once and
+ * divided, not counted once per model.
  */
-export type Allocation = Record<string, number[]>;
+export type Allocation = Record<Budget, Record<string, number[]>>;
+
+/** Indices of a provider's models that are in its pool at this budget. */
+export function poolModels(provider: string, budget: Budget): number[] {
+  return MODELS
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.provider === provider && planTerms(m, budget).inPool !== false)
+    .map(({ i }) => i);
+}
 
 export function defaultAllocation(): Allocation {
-  const alloc: Allocation = {};
-  for (const m of MODELS) (alloc[m.provider] ??= []).push(0);
-  for (const shares of Object.values(alloc)) shares.fill(1 / shares.length);
+  const alloc = { 20: {}, 200: {} } as Allocation;
+  for (const budget of [20, 200] as Budget[]) {
+    for (const provider of new Set(MODELS.map((m) => m.provider))) {
+      const n = poolModels(provider, budget).length;
+      alloc[budget][provider] = Array.from({ length: n }, () => 1 / n);
+    }
+  }
   return alloc;
 }
 
-export function shareFor(modelIndex: number, alloc: Allocation): number {
+export function shareFor(modelIndex: number, budget: Budget, alloc: Allocation): number {
   const model = MODELS[modelIndex];
-  const siblings = MODELS.filter((m) => m.provider === model.provider);
-  return alloc[model.provider]?.[siblings.indexOf(model)] ?? 1;
+  const pool = poolModels(model.provider, budget);
+  const pos = pool.indexOf(modelIndex);
+  return pos === -1 ? 0 : (alloc[budget][model.provider]?.[pos] ?? 1 / pool.length);
 }
 
 /**
- * Move one divider of a three-way split to `position` (0..1),
- * preserving the ratio of the two segments on the other side:
- * divider 0 sets share[0] and rescales share[1]:share[2];
- * divider 1 sets share[0]+share[1] and rescales share[0]:share[1].
+ * Move divider k of an n-way split to `position` (0..1 cumulative):
+ * segments left of the divider rescale to sum to position keeping
+ * their ratios; segments right rescale to 1-position keeping theirs.
  */
-export function scrubShares(shares: readonly number[], divider: 0 | 1, position: number): number[] {
+export function scrubShares(shares: readonly number[], divider: number, position: number): number[] {
   const pos = Math.max(0, Math.min(1, position));
-  const [a, b, c] = shares;
-  if (divider === 0) {
-    const rest = 1 - pos;
-    const denom = b + c;
-    return denom > 0 ? [pos, (rest * b) / denom, (rest * c) / denom] : [pos, rest / 2, rest / 2];
-  }
-  const denom = a + b;
-  return denom > 0 ? [(pos * a) / denom, (pos * b) / denom, 1 - pos] : [pos / 2, pos / 2, 1 - pos];
+  const left = shares.slice(0, divider + 1);
+  const right = shares.slice(divider + 1);
+  const scale = (group: number[], total: number) => {
+    const denom = group.reduce((s, x) => s + x, 0);
+    return denom > 0 ? group.map((x) => (total * x) / denom) : group.map(() => total / group.length);
+  };
+  return [...scale(left, pos), ...scale(right, 1 - pos)];
 }
 
 /** Tank's initial headline dollars: one budget month per provider. */

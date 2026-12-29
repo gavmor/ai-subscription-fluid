@@ -28,7 +28,7 @@ import {
 } from './accelerometer';
 import {
   MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms,
-  scrubShares, shareFor, spigotRadius, type Allocation, type Budget,
+  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget,
 } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
@@ -123,8 +123,10 @@ export function App() {
               toggle below — poured into one glass tank, each on the best plan that fits it and
               pay-as-you-go providers spending it literally. Equal commitment for everyone, so
               subscription and pay-as-you-go volumes are commensurate; the toggle exists because
-              several models change price tier between the two budgets (Fable is usage credits at
-              list on $20, half of Claude Ultra&apos;s pool on $200). No model gets the whole
+              several models change price tier between the two budgets (Fable is not in Claude
+              Pro at all — usage credits only, extra beyond the fee — and joins the pool at $200
+              capped at half of Claude Ultra; Carbon is in Antigravity&apos;s shared Gemini pool
+              on paid Pro and Ultra alike). No model gets the whole
               budget by default: each provider&apos;s budget is split across its models with the
               two-scrubber sliders under the tank — drag a divider and the other two shares keep
               their ratio. Particle count is proportional to allocated monthly tokens on a 3:1
@@ -153,8 +155,8 @@ export function App() {
 
             <Text size="sm" c="dimmed" className="prose-caption">
               <strong>Observation:</strong> {budget === 20
-                ? 'At $20/month with equal thirds, DeepSeek\u2019s literal $20 is the largest reservoir (122M tokens/month) because subscription pools are split three ways: Terra gets 99M, Sonnet 74M, Hydrogen 58M. Drag a scrubber to all-one-model to recover the old exclusive-use picture.'
-                : 'At $200/month with equal thirds, DeepSeek\u2019s literal $200 (1.22B) still leads the split pools: Hydrogen 1.05B, Sonnet 713M, Terra 664M, Mistral 650M. Fable\u2019s third of Claude Ultra, under its 50% cap, is 89M.'}
+                ? 'At $20/month with equal splits, Haiku is the tank: a third of Claude Pro at Haiku prices is 1.48B tokens/month, dwarfing DeepSeek\u2019s literal $20 (122M), Terra (99M) and Sonnet (74M). Cheap-model volume is what a shared pool mostly is; drag Anthropic\u2019s scrubbers to see the frontier models emerge.'
+                : 'At $200/month with equal splits, Haiku still dominates: a quarter of Claude Ultra at Haiku prices is 10.7B tokens/month, against DeepSeek\u2019s literal $200 (1.22B) and Hydrogen\u2019s third of Ultra (1.05B). Fable\u2019s quarter, under its 50% cap, is 67M.'}
             </Text>
           </Stack>
         </section>
@@ -281,7 +283,7 @@ export function App() {
                   <Table.Tbody>
                     {[...MODELS].sort((a, b) => planTerms(b, budget).tokensPerDollar - planTerms(a, budget).tokensPerDollar).map((m) => {
                       const pwr = modelCorrosionPower(m.intelligence);
-                      const q = modelQuota(m, budget, shareFor(MODELS.indexOf(m), allocation));
+                      const q = modelQuota(m, budget, shareFor(MODELS.indexOf(m), budget, allocation));
                       return (
                         <Table.Tr key={m.name}>
                           <Table.Td>
@@ -303,7 +305,7 @@ export function App() {
                             {planTerms(m, budget).tokensPerDollar.toFixed(2)}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
-                            {Math.round(shareFor(MODELS.indexOf(m), allocation) * 100)}% · {Math.round(monthlyTokens(m, budget) * shareFor(MODELS.indexOf(m), allocation))}
+                            {Math.round(shareFor(MODELS.indexOf(m), budget, allocation) * 100)}% · {Math.round(monthlyTokens(m, budget) * shareFor(MODELS.indexOf(m), budget, allocation))}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {m.intelligence}
@@ -616,14 +618,14 @@ function TankExperiment({
       const folder = gui.addFolder(provider.name);
       MODELS.forEach((model, i) => {
         if (model.provider !== provider.name) return;
-        const tok = monthlyTokens(model, budget) * shareFor(i, allocation);
-        const label = `$${Math.round(budget * shareFor(i, allocation))}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
+        const tok = monthlyTokens(model, budget) * shareFor(i, budget, allocation);
+        const label = `$${Math.round(budget * shareFor(i, budget, allocation))}/mo ${model.name} · ${tok >= 1000 ? `${(tok / 1000).toFixed(2)}B` : `${Math.round(tok)}M`} tok`;
         const actions = {
           [label]: () => {
             tankRef.current?.pourMonth(i);
             setLastPour(i);
-            params.spent += budget * shareFor(i, allocation);
-            setSpent((value) => value + budget * shareFor(i, allocation));
+            params.spent += budget * shareFor(i, budget, allocation);
+            setSpent((value) => value + budget * shareFor(i, budget, allocation));
           },
         };
         const controller = folder.add(actions, label);
@@ -774,7 +776,7 @@ function TankExperiment({
             </Group>
 
             <Divider />
-            <AllocationSliders allocation={allocation} onChange={onAllocationChange} />
+            <AllocationSliders allocation={allocation} budget={budget} onChange={onAllocationChange} />
           </Stack>
         </Paper>
       </div>
@@ -789,12 +791,14 @@ function TankExperiment({
  */
 function AllocationSliders({
   allocation,
+  budget,
   onChange,
 }: {
   allocation: Allocation;
+  budget: Budget;
   onChange: (allocation: Allocation) => void;
 }) {
-  const dragRef = useRef<{ provider: string; divider: 0 | 1; el: HTMLDivElement } | null>(null);
+  const dragRef = useRef<{ provider: string; divider: number; el: HTMLDivElement } | null>(null);
 
   const applyDrag = (clientX: number) => {
     const drag = dragRef.current;
@@ -803,7 +807,10 @@ function AllocationSliders({
     const pos = (clientX - rect.left) / rect.width;
     onChange({
       ...allocation,
-      [drag.provider]: scrubShares(allocation[drag.provider], drag.divider, pos),
+      [budget]: {
+        ...allocation[budget],
+        [drag.provider]: scrubShares(allocation[budget][drag.provider], drag.divider, pos),
+      },
     });
   };
 
@@ -812,10 +819,10 @@ function AllocationSliders({
       <Text size="xs" fw={600} tt="uppercase" c="dimmed">
         Budget split per provider (drag dividers; other shares keep their ratio)
       </Text>
-      {PROVIDERS.filter((p) => (allocation[p.name]?.length ?? 0) > 1).map((p) => {
-        const shares = allocation[p.name];
-        const models = MODELS.filter((m) => m.provider === p.name);
-        const cumulative = [shares[0], shares[0] + shares[1]];
+      {PROVIDERS.filter((p) => poolModels(p.name, budget).length > 1).map((p) => {
+        const shares = allocation[budget][p.name];
+        const models = poolModels(p.name, budget).map((i) => MODELS[i]);
+        const cumulative = shares.slice(0, -1).map((_, k) => shares.slice(0, k + 1).reduce((a, b) => a + b, 0));
         return (
           <Group key={p.name} gap="xs" wrap="nowrap" align="center">
             <Text size="xs" c="dimmed" w={64} ta="right">{p.name}</Text>
@@ -847,7 +854,7 @@ function AllocationSliders({
                   aria-valuenow={Math.round(pos * 100)}
                   onPointerDown={(e: PointerEvent) => {
                     const el = (e.currentTarget as HTMLDivElement).parentElement as HTMLDivElement;
-                    dragRef.current = { provider: p.name, divider: divider as 0 | 1, el };
+                    dragRef.current = { provider: p.name, divider, el };
                     el.setPointerCapture?.(e.pointerId);
                   }}
                 />

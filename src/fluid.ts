@@ -4,7 +4,7 @@ export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
 const TOTAL_PARTICLES = 22_000;
 const MAX_PARTICLES = 70_000;
-const sumFor = (budget: Budget, alloc: Allocation) => MODELS.reduce((s, d, i) => s + monthlyTokens(d, budget) * shareFor(i, alloc), 0);
+const sumFor = (budget: Budget, alloc: Allocation) => MODELS.reduce((s, d, i) => s + monthlyTokens(d, budget) * shareFor(i, budget, alloc), 0);
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
 const PIXELS = MODELS.map((d) => {
@@ -190,7 +190,7 @@ export class FluidTank {
    */
   pourMonth(modelIndex: number): void {
     const model = MODELS[modelIndex];
-    const total = particlesPerMonth(model, this.budget, shareFor(modelIndex, this.allocation), TOTAL_PARTICLES, sumFor(this.budget, this.allocation));
+    const total = particlesPerMonth(model, this.budget, shareFor(modelIndex, this.budget, this.allocation), TOTAL_PARTICLES, sumFor(this.budget, this.allocation));
     this.pours.push({
       modelIndex,
       remaining: total,
@@ -247,9 +247,9 @@ export class FluidTank {
     let yBottom = this.height - 6;
     for (const i of order) {
       const d = MODELS[i];
-      const bandH = ((this.height - 60) * monthlyTokens(d, this.budget) * shareFor(i, this.allocation)) / sumFor(this.budget, this.allocation);
+      const bandH = ((this.height - 60) * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation);
       Module._pvfs_add_particles!(
-        sim, Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget) * shareFor(i, this.allocation)) / sumFor(this.budget, this.allocation)), i,
+        sim, Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation)), i,
         8, yBottom - bandH, this.width - 8, yBottom,
       );
       yBottom -= bandH;
