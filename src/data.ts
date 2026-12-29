@@ -20,6 +20,8 @@ export interface ModelFluid {
   terms: Record<Budget, PlanTerms>;
   /** Artificial Analysis Intelligence Index v5.1. */
   intelligence: number;
+  /** 3-term Metalog coefficients [a1,a2,a3] for intelligence distribution across sources. */
+  intelMetalog: [number, number, number];
   /** Blended API price, USD per 1M tokens, 3:1 uncached input/output. */
   blendedPrice: number;
   color: string;
@@ -61,56 +63,56 @@ export function planTerms(model: ModelFluid, budget: Budget): PlanTerms {
 // fee (Pro $20->$60, Max $100->$300; at $200, Max plus $100 of
 // further credits). Mistral/OpenRouter pay-as-you-go at 1.0x.
 export const MODELS: ModelFluid[] = [
-  { provider: 'Google', name: 'Hydrogen', intelligence: 50, blendedPrice: 3, color: '#3a6bc2', terms: {
+  { provider: 'Google', name: 'Hydrogen', intelligence: 50, intelMetalog: [51.1437, 1.4574, -0.2751], blendedPrice: 3, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
-  { provider: 'Google', name: 'Neon', intelligence: 59, blendedPrice: 6, color: '#3a6bc2', terms: {
+  { provider: 'Google', name: 'Neon', intelligence: 59, intelMetalog: [59.1131, 0.5998, 1.2348], blendedPrice: 6, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 4.3694 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 7.9087 } } },
-  { provider: 'Google', name: 'Carbon', intelligence: 55, blendedPrice: 8, color: '#3a6bc2', terms: {
+  { provider: 'Google', name: 'Carbon', intelligence: 55, intelMetalog: [56.8697, 1.5792, 1.4023], blendedPrice: 8, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 1.0833 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 1.9772 } } },
-  { provider: 'OpenAI', name: 'Terra', intelligence: 47, blendedPrice: 2, color: '#2e7d6b', terms: {
+  { provider: 'OpenAI', name: 'Terra', intelligence: 47, intelMetalog: [47.7287, 2.3086, -1.1199], blendedPrice: 2, color: '#2e7d6b', terms: {
     20: { plan: 'ChatGPT Plus', tokensPerDollar: 14.8417 },
     200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 9.9558 } } },
-  { provider: 'OpenAI', name: 'Sol', intelligence: 54, blendedPrice: 4, color: '#2e7d6b', terms: {
+  { provider: 'OpenAI', name: 'Sol', intelligence: 54, intelMetalog: [52.6852, 3.0051, -1.8681], blendedPrice: 4, color: '#2e7d6b', terms: {
     20: { plan: 'ChatGPT Plus', tokensPerDollar: 7.4208 },
     200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 4.9779 } } },
-  { provider: 'OpenAI', name: 'Astra', intelligence: 61, blendedPrice: 16, color: '#2e7d6b', terms: {
+  { provider: 'OpenAI', name: 'Astra', intelligence: 61, intelMetalog: [65.422, 1.7135, 0.3023], blendedPrice: 16, color: '#2e7d6b', terms: {
     20: { plan: 'ChatGPT Plus', tokensPerDollar: 1.8552 },
     200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 1.2445 } } },
   // Haiku is in every Claude plan's pool; listed first, as the smallest Anthropic model.
-  { provider: 'Anthropic', name: 'Haiku', intelligence: 34, blendedPrice: 0.2, color: '#c25e3a', terms: {
+  { provider: 'Anthropic', name: 'Haiku', intelligence: 34, intelMetalog: [34.5595, 1.9932, -1.729], blendedPrice: 0.2, color: '#c25e3a', terms: {
     20: { plan: 'Claude Pro', tokensPerDollar: 222.0833 },
     200: { plan: 'Claude Ultra', tokensPerDollar: 213.8667 } } },
-  { provider: 'Anthropic', name: 'Sonnet', intelligence: 52, blendedPrice: 4, color: '#c25e3a', terms: {
+  { provider: 'Anthropic', name: 'Sonnet', intelligence: 52, intelMetalog: [49.0824, 2.3785, 2.584], blendedPrice: 4, color: '#c25e3a', terms: {
     20: { plan: 'Claude Pro', tokensPerDollar: 11.1042 },
     200: { plan: 'Claude Ultra', tokensPerDollar: 10.6933 } } },
-  { provider: 'Anthropic', name: 'Opus', intelligence: 55, blendedPrice: 8, color: '#c25e3a', terms: {
+  { provider: 'Anthropic', name: 'Opus', intelligence: 55, intelMetalog: [54.7812, 1.0842, -0.6076], blendedPrice: 8, color: '#c25e3a', terms: {
     20: { plan: 'Claude Pro', tokensPerDollar: 5.5521 },
     200: { plan: 'Claude Ultra', tokensPerDollar: 5.3466 } } },
-  { provider: 'Anthropic', name: 'Fable', intelligence: 62, blendedPrice: 16, color: '#c25e3a', terms: {
+  { provider: 'Anthropic', name: 'Fable', intelligence: 62, intelMetalog: [58.6522, 1.5945, -0.5241], blendedPrice: 16, color: '#c25e3a', terms: {
     20: { plan: 'not in Claude Pro (credits only)', payAsYouGo: true, inPool: false, tokensPerDollar: 0.0625 },
     200: { plan: 'Claude Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366 } } },
-  { provider: 'compute.cheap', name: 'DeepSeek', intelligence: 38, blendedPrice: 0.1641, color: '#7a4fa3', terms: {
+  { provider: 'compute.cheap', name: 'DeepSeek', intelligence: 38, intelMetalog: [38.1112, 2.6662, -1.3471], blendedPrice: 0.1641, color: '#7a4fa3', terms: {
     20: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938 },
     200: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938 } } },
-  { provider: 'Mistral', name: 'Mistral 5 Flash', intelligence: 37, blendedPrice: 0.3075, color: '#e07b00', terms: {
+  { provider: 'Mistral', name: 'Mistral 5 Flash', intelligence: 37, intelMetalog: [37.9898, 1.4045, 1.6522], blendedPrice: 0.3075, color: '#e07b00', terms: {
     20: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 3.252 },
     200: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 3.252 } } },
-  { provider: 'OpenRouter', name: 'Kimi K3.2 Flash', intelligence: 43, blendedPrice: 0.5539, color: '#5b5bd6', terms: {
+  { provider: 'OpenRouter', name: 'Kimi K3.2 Flash', intelligence: 43, intelMetalog: [43.2078, 0.524, -0.6544], blendedPrice: 0.5539, color: '#5b5bd6', terms: {
     20: { plan: 'pay-as-you-go credits', payAsYouGo: true, tokensPerDollar: 1.8055 },
     200: { plan: 'pay-as-you-go credits', payAsYouGo: true, tokensPerDollar: 1.8055 } } },
-  { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, blendedPrice: 4, color: '#4d4d4d', terms: {
+  { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, intelMetalog: [42.5967, 2.0031, 1.1051], blendedPrice: 4, color: '#4d4d4d', terms: {
     20: { plan: 'Cloud Pro credits', sessionCapShare: 1, tokensPerDollar: 0.75 },
     200: { plan: 'Cloud Max + credits', sessionCapShare: 1, tokensPerDollar: 0.5 } } },
   // Luna is in every ChatGPT pool; Helium succeeded Hydrogen as Google's
   // everyday model (same price, Intel 55 vs 50). Helium's Antigravity
   // quota weight is unmeasured; modelled at Hydrogen's 1x.
-  { provider: 'OpenAI', name: 'Luna', intelligence: 24, blendedPrice: 0.2, color: '#2e7d6b', terms: {
+  { provider: 'OpenAI', name: 'Luna', intelligence: 24, intelMetalog: [29.7272, 2.3542, -0.0416], blendedPrice: 0.2, color: '#2e7d6b', terms: {
     20: { plan: 'ChatGPT Plus', tokensPerDollar: 148.417 },
     200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 99.5585 } } },
-  { provider: 'Google', name: 'Helium', intelligence: 55, blendedPrice: 3, color: '#3a6bc2', terms: {
+  { provider: 'Google', name: 'Helium', intelligence: 55, intelMetalog: [53.0202, 1.8371, -1.175], blendedPrice: 3, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
 ];
@@ -214,7 +216,7 @@ export function particlesPerMonth(model: ModelFluid, budget: Budget, share: numb
  * Alpha was rejected: stacking confounded brightness with density.
  * Saturation was rejected: weak ordering, low end loses provider hue.)
  */
-export function modelRgb(model: ModelFluid): [number, number, number] {
+export function modelRgb(model: ModelFluid, intelligence: number = model.intelligence): [number, number, number] {
   const n = parseInt(model.color.slice(1), 16);
   const srgb = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   const lin = srgb.map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
@@ -227,7 +229,7 @@ export function modelRgb(model: ModelFluid): [number, number, number] {
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s2;
   const chroma = Math.hypot(A, B);
   const hue = Math.atan2(B, A);
-  const t = Math.max(0, Math.min(1, (model.intelligence - 24) / 38));
+  const t = Math.max(0, Math.min(1, (intelligence - 24) / 46));
   const L = 0.32 + 0.48 * t;
   void L0;
   const a2 = chroma * Math.cos(hue), b2 = chroma * Math.sin(hue);
@@ -248,4 +250,21 @@ export function modelRgb(model: ModelFluid): [number, number, number] {
 export function modelColor(model: ModelFluid): string {
   const [r, g, b] = modelRgb(model);
   return `rgb(${r}, ${g}, ${b})`;
+}
+
+/** Metalog quantile (sipkit/gavmor): intelligence draw at uniform u. */
+export function sampleIntelligence(model: ModelFluid, u: number): number {
+  const [a1, a2, a3] = model.intelMetalog;
+  const p = Math.min(0.999, Math.max(0.001, u));
+  const logit = Math.log(p / (1 - p));
+  return a1 + a2 * logit + a3 * (p - 0.5) * logit;
+}
+
+export const INTEL_BINS = 7;
+/** Representative intelligence per equal-probability bin (bin centres). */
+export function binIntelligence(model: ModelFluid, bin: number): number {
+  return sampleIntelligence(model, (bin + 0.5) / INTEL_BINS);
+}
+export function intelP10P90(model: ModelFluid): [number, number] {
+  return [sampleIntelligence(model, 0.1), sampleIntelligence(model, 0.9)];
 }

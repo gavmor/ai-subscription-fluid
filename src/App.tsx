@@ -29,7 +29,7 @@ import {
 } from './accelerometer';
 import {
   MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, type GooglePool,
-  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor } from './data';
+  poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor, intelP10P90 } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
   OBSTACLE_MATERIALS,
@@ -351,7 +351,7 @@ export function App() {
                             {Math.round(shareFor(MODELS.indexOf(m), budget, allocation) * 100)}% · {Math.round(monthlyTokens(m, budget) * shareFor(MODELS.indexOf(m), budget, allocation))}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
-                            {m.intelligence}
+                            {m.intelligence} ({Math.round(intelP10P90(m)[0])}–{Math.round(intelP10P90(m)[1])})
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {pwr.toFixed(2)}×

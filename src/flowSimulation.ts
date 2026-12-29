@@ -1,4 +1,4 @@
-import { MODELS, monthlyTokens, planTerms, type Budget, type ModelFluid } from './data';
+import { MODELS, monthlyTokens, planTerms, type Budget, type ModelFluid, INTEL_BINS } from './data';
 import {
   FLOW_MAT_BONE,
   FLOW_MAT_FLUID,
@@ -194,6 +194,18 @@ export function modelCorrosionPower(intelligence: number): number {
   return 0.35 * Math.pow(6, (intelligence - 38) / 24);
 }
 
+/** Expected corrosion power over the model's intelligence distribution. */
+export function expectedCorrosionPower(model: { intelMetalog: [number, number, number] }): number {
+  let sum = 0;
+  for (let bin = 0; bin < INTEL_BINS; bin++) {
+    const [a1, a2, a3] = model.intelMetalog;
+    const u = (bin + 0.5) / INTEL_BINS;
+    const logit = Math.log(u / (1 - u));
+    sum += modelCorrosionPower(a1 + a2 * logit + a3 * (u - 0.5) * logit);
+  }
+  return sum / INTEL_BINS;
+}
+
 /** A bounded 1:1-pixel simulation for one model corroding a configurable obstacle under two-tier usage quotas. */
 export class FlowSimulation {
   private sim: number | null;
@@ -303,7 +315,7 @@ export class FlowSimulation {
     if (preset.loadBearing) {
       Module._pvfs_build_springs_mask?.(sim, FLOW_SOLID_MASK, springRadius);
     }
-    const baseRate = BASE_CORROSION_RATE * (budget / 20) * modelCorrosionPower(modelInfo.intelligence);
+    const baseRate = BASE_CORROSION_RATE * (budget / 20) * expectedCorrosionPower(modelInfo);
     for (const spec of OBSTACLE_MATERIALS) {
       Module._pvfs_set_reaction?.(
         sim,

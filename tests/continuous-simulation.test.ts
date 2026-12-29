@@ -10,8 +10,7 @@ import {
   WEEKS_PER_MONTH,
   MONTH_WINDOW_SECONDS,
   modelCorrosionPower,
-  modelQuota,
-} from '../src/flowSimulation.ts';
+  modelQuota, expectedCorrosionPower } from '../src/flowSimulation.ts';
 import { MODELS, planTerms, setGooglePool } from '../src/data.ts';
 
 const DEEPSEEK = MODELS.find((m) => m.name === 'DeepSeek')!;
@@ -42,7 +41,7 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
   const slowFlow = new FlowSimulation(10); // DeepSeek (intel 38)
   const ratio = modelCorrosionPower(62) / modelCorrosionPower(38);
   assert.ok(Math.abs(ratio - 6) < 1e-6, `6x span from intel 38 to 62 (got ${ratio})`);
-  const astraRatio = modelCorrosionPower(MODELS[5].intelligence) / modelCorrosionPower(DEEPSEEK.intelligence);
+  const astraRatio = expectedCorrosionPower(MODELS[5]) / expectedCorrosionPower(DEEPSEEK);
   assert.equal(mock.reactions.length, 6, '3 obstacle reactions registered per simulation');
   for (let i = 0; i < 3; i++) {
     assert.ok(Math.abs(mock.reactions[i][2] / mock.reactions[i + 3][2] - astraRatio) < 1e-6,

@@ -1,4 +1,4 @@
-import { MODELS, defaultAllocation, modelRgb, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
+import { INTEL_BINS, MODELS, binIntelligence, defaultAllocation, modelRgb, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
 
 export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
@@ -7,10 +7,12 @@ const MAX_PARTICLES = 70_000;
 const sumFor = (budget: Budget, alloc: Allocation) => MODELS.reduce((s, d, i) => s + monthlyTokens(d, budget) * shareFor(i, budget, alloc), 0);
 
 /** Precomputed ABGR pixels for ImageData rendering (little-endian). */
-const PIXELS = MODELS.map((d) => {
-  const [r, g, b] = modelRgb(d);
-  return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
-});
+const PIXELS = MODELS.flatMap((d) =>
+  Array.from({ length: INTEL_BINS }, (_, bin) => {
+    const [r, g, b] = modelRgb(d, binIntelligence(d, bin));
+    return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  }),
+);
 
 interface PointerState {
   x: number;
@@ -218,9 +220,13 @@ export class FluidTank {
       const n = Math.min(pour.remaining, Math.floor(pour.carry));
       pour.carry -= n;
       if (n === 0) continue;
-      const added = Module._pvfs_add_particles_vel!(
-        this.sim, n, pour.modelIndex, x - r, 24, x + r, 36, 0, 3, 1.5,
-      );
+      let added = 0;
+      for (let k = 0; k < n; k++) {
+        const bin = Math.min(INTEL_BINS - 1, Math.floor(Math.random() * INTEL_BINS));
+        added += Module._pvfs_add_particles_vel!(
+          this.sim, 1, pour.modelIndex * INTEL_BINS + bin, x - r, 24, x + r, 36, 0, 3, 1.5,
+        );
+      }
       pour.remaining -= Math.max(added, 0);
       if (added === 0) pour.remaining = 0; // particle cap reached
     }
@@ -233,13 +239,15 @@ export class FluidTank {
 
   private init(): void {
     if (this.sim !== null) Module._pvfs_delete_sim?.(this.sim);
-    const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, MODELS.length, 12_000, 512);
+    const sim = Module._pvfs_new_sim!(MAX_PARTICLES + 4_000, MODELS.length * INTEL_BINS, 12_000, 512);
     this.sim = sim;
     Module._pvfs_set_sim_size!(sim, this.width, this.height, 0, 0, 1);
     Module._pvfs_set_sim_gravity?.(sim, this.gravX, this.gravY);
     Module._pvfs_set_max_particles!(sim, MAX_PARTICLES);
     for (const d of MODELS) {
-      Module._pvfs_add_material!(sim, this.mass(d.intelligence), 2.0, 0.25, 0.25);
+      for (let bin = 0; bin < INTEL_BINS; bin++) {
+        Module._pvfs_add_material!(sim, this.mass(binIntelligence(d, bin)), 2.0, 0.25, 0.25);
+      }
     }
     Module._pvfs_set_parameters!(
       sim, 8, 0, 0.1, 2,
@@ -253,10 +261,13 @@ export class FluidTank {
     for (const i of order) {
       const d = MODELS[i];
       const bandH = ((this.height - 60) * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation);
-      Module._pvfs_add_particles!(
-        sim, Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation)), i,
-        8, yBottom - bandH, this.width - 8, yBottom,
-      );
+      const total = Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation));
+      for (let bin = 0; bin < INTEL_BINS; bin++) {
+        Module._pvfs_add_particles!(
+          sim, Math.round(total / INTEL_BINS), i * INTEL_BINS + bin,
+          8, yBottom - bandH, this.width - 8, yBottom,
+        );
+      }
       yBottom -= bandH;
     }
   }
