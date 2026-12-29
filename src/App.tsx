@@ -207,7 +207,7 @@ export function App() {
               {SESSION_WINDOW_SECONDS}-second 5-hour sessions) at 1:1 calibrated physics speed. Under
               that clock, Astra&apos;s small weekly pool drains in about three short bursts and then
               sits in <strong>7-day weekly lockout</strong> while Hydrogen pours across four heavy
-              sessions and DeepSeek never stops. Drag directly on the canvas with the{' '}
+              sessions and DeepSeek, capped at the same dollar rate, bursts and cools down on the same clock. Drag directly on the canvas with the{' '}
               <strong>Prompt brush</strong> to steer streams onto a load-bearing joint (
               <strong>Focus</strong>), stir pooled acid (<strong>Stir</strong>), or vacuum away
               spent sludge clogging a cavity (<strong>Compact /clear</strong>)—mirrored across all
@@ -315,7 +315,7 @@ export function App() {
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {q.payAsYouGo
-                              ? 'Steady · no caps'
+                              ? `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap (dollar-capped)`
                               : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
                           </Table.Td>
                         </Table.Tr>

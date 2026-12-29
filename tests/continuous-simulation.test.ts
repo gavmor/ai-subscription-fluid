@@ -71,8 +71,8 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
     'Astra spends far more time in weekly lockout than Hydrogen');
   assert.ok(hydroSpec.weekParticles > astraSpec.weekParticles * 4,
     'Hydrogen has >4x Astra weekly token quota at the same $20/month');
-  assert.ok(astraSpec.sessionsToExhaustWeek > 2 && astraSpec.sessionsToExhaustWeek < 3,
-    'Astra session cap drains its weekly pool in about 3 sessions');
+  assert.ok(Math.abs(astraSpec.sessionsToExhaustWeek - 4) < 0.1,
+    'uniform 0.25 session share drains weekly pool in 4 sessions');
 
   const flow = new FlowSimulation(5); // Astra
   try {
@@ -93,19 +93,19 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
     assert.equal(mock.emitted.length, callsS1, 'no particles emitted during 5h cooldown');
     assert.equal(flow.getQuotaStatus().state, 'session_cooldown');
 
-    // Run through Sessions 2-3 to t = 12s: Astra exhausts its pool and hits the 7d weekly cap.
-    for (let f = 0; f < 450; f++) flow.step(1 / 60, 1);
+    // Run through Sessions 2-4 to t = 16s: Astra exhausts its pool and hits the 7d weekly cap.
+    for (let f = 0; f < 690; f++) flow.step(1 / 60, 1);
     const weeklyCap = flow.getQuotaStatus();
     assert.equal(weeklyCap.state, 'weekly_cap');
-    assert.equal(weeklyCap.session, 3);
+    assert.equal(weeklyCap.session, 4);
     assert.equal(weeklyCap.week, 1);
     assert.equal(weeklyCap.sessionFraction, 0);
     assert.equal(weeklyCap.emittedTotal, astraSpec.weekParticles);
-    assert.ok(weeklyCap.cooldownRemaining > 17 && weeklyCap.cooldownRemaining < 21);
+    assert.ok(weeklyCap.cooldownRemaining > 13 && weeklyCap.cooldownRemaining < 15);
 
-    // Run through Sessions 4..6 (t = 12..29.5s): locked out with zero emissions.
+    // Run through Sessions 5..6 (t = 16..29.5s): locked out with zero emissions.
     const callsLocked = mock.emitted.length;
-    for (let f = 0; f < 1050; f++) flow.step(1 / 60, 1);
+    for (let f = 0; f < 810; f++) flow.step(1 / 60, 1);
     assert.equal(mock.emitted.length, callsLocked, 'no particles emitted during 7d weekly lockout');
     assert.equal(flow.getQuotaStatus().state, 'weekly_cap');
 
@@ -121,28 +121,28 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
   }
 });
 
-test('pay-as-you-go models pour steadily across a full simulated week with zero caps', () => {
+test('pay-as-you-go caps at the dollar equivalent of the subscription', () => {
   const mock = mockModule();
   const deepseekSpec = modelQuota(MODELS[9]);
   assert.equal(deepseekSpec.payAsYouGo, true);
-  assert.equal(deepseekSpec.sessionCooldownDuration, 0);
-  assert.equal(deepseekSpec.weeklyLockoutDuration, 0);
+  assert.equal(deepseekSpec.emitRate, 80, 'universal emit rate');
+  assert.ok(Math.abs(deepseekSpec.sessionParticles / deepseekSpec.weekParticles - 0.25) < 0.01,
+    'same session share of the weekly dollar slice as a subscription');
+  assert.ok(deepseekSpec.sessionCooldownDuration > 0, 'session cooldown applies');
 
   const flow = new FlowSimulation(9); // DeepSeek
   try {
+    let sawCooldown = false;
     const frames = WEEK_WINDOW_SECONDS * 60;
     for (let f = 0; f < frames; f++) {
       flow.step(1 / 60, 1);
-      const status = flow.getQuotaStatus();
-      assert.equal(status.state, 'payg');
-      assert.equal(status.cooldownRemaining, 0);
-      assert.equal(status.sessionFraction, 1);
-      assert.equal(status.weekFraction, 1);
+      if (flow.getQuotaStatus().state === 'session_cooldown') sawCooldown = true;
     }
+    assert.ok(sawCooldown, 'pay-as-you-go enters session cooldown at the dollar cap');
     const afterWeek = flow.getQuotaStatus();
-    assert.ok(Math.abs(afterWeek.emittedTotal - deepseekSpec.weekParticles) <= 1,
+    assert.ok(Math.abs(afterWeek.emittedTotal - deepseekSpec.weekParticles) <= 2,
       `expected ~${deepseekSpec.weekParticles} particles over 1 week, got ${afterWeek.emittedTotal}`);
-    assert.ok(mock.emitted.length > 100, 'steady emissions throughout the week');
+    assert.ok(mock.emitted.length > 10, 'emissions throughout the week');
   } finally {
     flow.destroy();
   }

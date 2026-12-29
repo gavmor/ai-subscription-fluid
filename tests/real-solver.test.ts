@@ -62,7 +62,7 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
     } finally { flow.destroy(); }
   };
 
-  const fable = runModel(5, 720, 1);    // Astra on Plus (bursts -> 5h cooldowns -> 7d weekly cap)
+  const fable = runModel(5, 1020, 1);    // Astra on Plus (bursts -> 5h cooldowns -> 7d weekly cap)
   const deepseek = runModel(9, 420, 1); // pay-as-you-go API (steady uncapped stream)
   const hydro = runModel(0, 360, 1.5);  // Hydrogen high jet velocity stability & differential wear check
 
@@ -76,9 +76,9 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
   assert.equal(fable.sawWeeklyCap, true, 'Astra hit 7d weekly cap after Session 2 burst');
   assert.equal(fable.status.state, 'weekly_cap');
 
-  assert.equal(deepseek.sawSessionCooldown, false, 'DeepSeek pay-as-you-go never enters session cooldown');
+  assert.equal(deepseek.sawSessionCooldown, true, 'DeepSeek dollar-capped enters session cooldown');
   assert.equal(deepseek.sawWeeklyCap, false, 'DeepSeek pay-as-you-go never hits weekly cap');
-  assert.equal(deepseek.status.state, 'payg');
+  assert.notEqual(deepseek.status.state, 'weekly_cap');
   assert.ok(deepseek.castleRemaining < deepseek.initialCastle, 'DeepSeek corroded castle steadily');
 
   assert.ok(hydro.castleRemaining < hydro.initialCastle, `Hydrogen corroded castle (${hydro.initialCastle} -> ${hydro.castleRemaining})`);
@@ -145,7 +145,7 @@ test('three side-by-side comparison lanes run independently with distinct quota 
     for (let f = 0; f < 180; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
-    assert.equal(lanes[0].getQuotaStatus().state, 'payg');
+    assert.equal(lanes[0].getQuotaStatus().state, 'session_cooldown');
     assert.equal(lanes[1].getQuotaStatus().state, 'pouring');
     assert.equal(lanes[2].getQuotaStatus().state, 'session_cooldown');
 
@@ -155,7 +155,7 @@ test('three side-by-side comparison lanes run independently with distinct quota 
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
     // By t = 9s Astra is in session cooldown; run on to its 7d weekly cap.
-    for (let f = 0; f < 240; f++) {
+    for (let f = 0; f < 480; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
     assert.equal(lanes[2].getQuotaStatus().state, 'weekly_cap');

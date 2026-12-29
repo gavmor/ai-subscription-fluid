@@ -185,12 +185,12 @@ interface BrushPointer {
   diamPctH: number;
 }
 
-function initialLaneHuds(laneModels: readonly number[], budget: Budget = 20): LaneHud[] {
-  return laneModels.map((idx) => ({
+function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
+  return laneModels.map(() => ({
     integrity: 100,
     collapsed: 0,
     quota: {
-      state: MODELS[idx] && planTerms(MODELS[idx], budget).payAsYouGo ? 'payg' : 'pouring',
+      state: 'pouring',
       sessionFraction: 1,
       weekFraction: 1,
       cooldownRemaining: 0,
@@ -516,7 +516,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       if (statusEl) {
         statusEl.style.color = statusColor;
         statusEl.textContent = quota.state === 'payg'
-          ? 'PAYG · NO CAP'
+          ? 'PAYG · DOLLAR-CAPPED'
           : quota.state === 'pouring'
             ? `POURING · S${quota.session} · 7d ${Math.round(quota.weekFraction * 100)}%`
             : isSessionCooldown
@@ -525,7 +525,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       }
     };
 
-    const initialHuds = initialLaneHuds(laneModels, budget);
+    const initialHuds = initialLaneHuds(laneModels);
     for (let lane = 0; lane < numLanes; lane++) {
       paintLaneHudDom(lane, initialHuds[lane].integrity, 0, initialHuds[lane].quota);
     }
@@ -719,7 +719,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
   const activeObstacle = OBSTACLE_BY_ID[obstacle];
   const activeComposition = COMPOSITION_BY_ID[composition];
   const materialShares = obstacleMaterialShares(obstacle, composition);
-  const initialHudsForRender = initialLaneHuds(models, budget);
 
   return (
     <Paper withBorder radius="md" p="sm" className="experiment-card">
@@ -743,8 +742,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
             {models.map((modelIdx, lane) => {
               const mod = MODELS[modelIdx] ?? MODELS[0];
               const pwr = modelCorrosionPower(mod.intelligence);
-              const init = initialHudsForRender[lane];
-              const statusText = init.quota.state === 'payg' ? 'PAYG · NO CAP' : 'POURING · S1 · 7d 100%';
+              const statusText = 'POURING · S1 · 7d 100%';
               return (
                 <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
                   <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {planTerms(mod, budget).plan}</div>

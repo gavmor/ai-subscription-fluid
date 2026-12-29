@@ -40,29 +40,29 @@ export function planTerms(model: ModelFluid, budget: Budget): PlanTerms {
 // further credits). Mistral/OpenRouter pay-as-you-go at 1.0x.
 export const MODELS: ModelFluid[] = [
   { provider: 'Google', name: 'Hydrogen', intelligence: 50, blendedPrice: 3, color: '#3a6bc2', terms: {
-    20: { plan: 'Google AI Pro', sessionCapShare: 0.25, tokensPerDollar: 8.7389 },
-    200: { plan: 'Ultra 20x', sessionCapShare: 0.25, tokensPerDollar: 15.8175 } } },
+    20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
+    200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
   { provider: 'Google', name: 'Neon', intelligence: 59, blendedPrice: 6, color: '#3a6bc2', terms: {
-    20: { plan: 'Google AI Pro', sessionCapShare: 0.28, tokensPerDollar: 4.3694 },
-    200: { plan: 'Ultra 20x', sessionCapShare: 0.28, tokensPerDollar: 7.9087 } } },
+    20: { plan: 'Google AI Pro', tokensPerDollar: 4.3694 },
+    200: { plan: 'Ultra 20x', tokensPerDollar: 7.9087 } } },
   { provider: 'Google', name: 'Carbon', intelligence: 55, blendedPrice: 8, color: '#3a6bc2', terms: {
-    20: { plan: 'Google AI Pro', sessionCapShare: 0.34, tokensPerDollar: 1.0833 },
-    200: { plan: 'Ultra 20x', sessionCapShare: 0.34, tokensPerDollar: 1.9772 } } },
+    20: { plan: 'Google AI Pro', tokensPerDollar: 1.0833 },
+    200: { plan: 'Ultra 20x', tokensPerDollar: 1.9772 } } },
   { provider: 'OpenAI', name: 'Terra', intelligence: 47, blendedPrice: 2, color: '#2e7d6b', terms: {
-    20: { plan: 'ChatGPT Plus', sessionCapShare: 0.25, tokensPerDollar: 14.8417 },
-    200: { plan: 'ChatGPT Pro 200', sessionCapShare: 0.25, tokensPerDollar: 9.9558 } } },
+    20: { plan: 'ChatGPT Plus', tokensPerDollar: 14.8417 },
+    200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 9.9558 } } },
   { provider: 'OpenAI', name: 'Sol', intelligence: 54, blendedPrice: 4, color: '#2e7d6b', terms: {
-    20: { plan: 'ChatGPT Plus', sessionCapShare: 0.28, tokensPerDollar: 7.4208 },
-    200: { plan: 'ChatGPT Pro 200', sessionCapShare: 0.28, tokensPerDollar: 4.9779 } } },
+    20: { plan: 'ChatGPT Plus', tokensPerDollar: 7.4208 },
+    200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 4.9779 } } },
   { provider: 'OpenAI', name: 'Astra', intelligence: 61, blendedPrice: 16, color: '#2e7d6b', terms: {
-    20: { plan: 'ChatGPT Plus', sessionCapShare: 0.34, tokensPerDollar: 1.8552 },
-    200: { plan: 'ChatGPT Pro 200', sessionCapShare: 0.34, tokensPerDollar: 1.2445 } } },
+    20: { plan: 'ChatGPT Plus', tokensPerDollar: 1.8552 },
+    200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 1.2445 } } },
   { provider: 'Anthropic', name: 'Sonnet', intelligence: 52, blendedPrice: 4, color: '#c25e3a', terms: {
-    20: { plan: 'Claude Pro', sessionCapShare: 0.28, tokensPerDollar: 11.1042 },
-    200: { plan: 'Claude Ultra', sessionCapShare: 0.28, tokensPerDollar: 10.6933 } } },
+    20: { plan: 'Claude Pro', tokensPerDollar: 11.1042 },
+    200: { plan: 'Claude Ultra', tokensPerDollar: 10.6933 } } },
   { provider: 'Anthropic', name: 'Opus', intelligence: 55, blendedPrice: 8, color: '#c25e3a', terms: {
-    20: { plan: 'Claude Pro', sessionCapShare: 0.30, tokensPerDollar: 5.5521 },
-    200: { plan: 'Claude Ultra', sessionCapShare: 0.30, tokensPerDollar: 5.3466 } } },
+    20: { plan: 'Claude Pro', tokensPerDollar: 5.5521 },
+    200: { plan: 'Claude Ultra', tokensPerDollar: 5.3466 } } },
   { provider: 'Anthropic', name: 'Fable', intelligence: 62, blendedPrice: 16, color: '#c25e3a', terms: {
     20: { plan: 'not in Claude Pro (credits only)', payAsYouGo: true, inPool: false, tokensPerDollar: 0.0625 },
     200: { plan: 'Claude Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366 } } },
@@ -80,8 +80,8 @@ export const MODELS: ModelFluid[] = [
     200: { plan: 'Cloud Max + credits', sessionCapShare: 1, tokensPerDollar: 0.5 } } },
   // Haiku is in every Claude plan's pool; appended last to keep indices stable.
   { provider: 'Anthropic', name: 'Haiku', intelligence: 34, blendedPrice: 0.2, color: '#c25e3a', terms: {
-    20: { plan: 'Claude Pro', sessionCapShare: 0.25, tokensPerDollar: 222.0833 },
-    200: { plan: 'Claude Ultra', sessionCapShare: 0.25, tokensPerDollar: 213.8667 } } },
+    20: { plan: 'Claude Pro', tokensPerDollar: 222.0833 },
+    200: { plan: 'Claude Ultra', tokensPerDollar: 213.8667 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
