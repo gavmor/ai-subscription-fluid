@@ -187,7 +187,7 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
 
 /**
  * Corrosion power rises exponentially with Artificial Analysis Intelligence
- * Index v5.1 on the same 6x span (intel 38..62) as tank density:
+ * Index v5.1.1 on the same 6x span (intel 38..62) as tank density:
  * DeepSeek (38) = 0.35x, Sonnet (52) = 1.00x, Fable (62) = 2.10x.
  */
 export function modelCorrosionPower(intelligence: number): number {

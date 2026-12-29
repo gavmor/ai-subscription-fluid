@@ -18,7 +18,7 @@ export interface ModelFluid {
   name: string;
   /** Terms at each equal monthly budget: best plan that fits it. */
   terms: Record<Budget, PlanTerms>;
-  /** Artificial Analysis Intelligence Index v5.1. */
+  /** Artificial Analysis Intelligence Index v5.1.1. */
   intelligence: number;
   /** 3-term Metalog coefficients [a1,a2,a3] for intelligence distribution across sources. */
   intelMetalog: [number, number, number];
@@ -63,7 +63,7 @@ export function planTerms(model: ModelFluid, budget: Budget): PlanTerms {
 // fee (Pro $20->$60, Max $100->$300; at $200, Max plus $100 of
 // further credits). Mistral/OpenRouter pay-as-you-go at 1.0x.
 export const MODELS: ModelFluid[] = [
-  { provider: 'Google', name: 'Hydrogen', intelligence: 50, intelMetalog: [51.1437, 1.4574, -0.2751], blendedPrice: 3, color: '#3a6bc2', terms: {
+  { provider: 'Google', name: 'Hydrogen', intelligence: 51, intelMetalog: [51.1437, 1.4574, -0.2751], blendedPrice: 3, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
   { provider: 'Google', name: 'Neon', intelligence: 59, intelMetalog: [59.1131, 0.5998, 1.2348], blendedPrice: 6, color: '#3a6bc2', terms: {
@@ -94,13 +94,13 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Anthropic', name: 'Fable', intelligence: 62, intelMetalog: [58.6522, 1.5945, -0.5241], blendedPrice: 16, color: '#c25e3a', terms: {
     20: { plan: 'not in Claude Pro (credits only)', payAsYouGo: true, inPool: false, tokensPerDollar: 0.0625 },
     200: { plan: 'Claude Ultra, 50% cap', sessionCapShare: 0.50, tokensPerDollar: 1.3366 } } },
-  { provider: 'compute.cheap', name: 'DeepSeek', intelligence: 38, intelMetalog: [38.1112, 2.6662, -1.3471], blendedPrice: 0.1641, color: '#7a4fa3', terms: {
+  { provider: 'compute.cheap', name: 'DeepSeek', intelligence: 40, intelMetalog: [38.1112, 2.6662, -1.3471], blendedPrice: 0.1641, color: '#7a4fa3', terms: {
     20: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938 },
     200: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 6.0938 } } },
   { provider: 'Mistral', name: 'Mistral 5 Flash', intelligence: 37, intelMetalog: [37.9898, 1.4045, 1.6522], blendedPrice: 0.3075, color: '#e07b00', terms: {
     20: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 3.252 },
     200: { plan: 'pay-as-you-go API', payAsYouGo: true, tokensPerDollar: 3.252 } } },
-  { provider: 'OpenRouter', name: 'Kimi K3.2 Flash', intelligence: 43, intelMetalog: [43.2078, 0.524, -0.6544], blendedPrice: 0.5539, color: '#5b5bd6', terms: {
+  { provider: 'OpenRouter', name: 'Kimi K3.2 Flash', intelligence: 44, intelMetalog: [43.2078, 0.524, -0.6544], blendedPrice: 0.5539, color: '#5b5bd6', terms: {
     20: { plan: 'pay-as-you-go credits', payAsYouGo: true, tokensPerDollar: 1.8055 },
     200: { plan: 'pay-as-you-go credits', payAsYouGo: true, tokensPerDollar: 1.8055 } } },
   { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, intelMetalog: [42.5967, 2.0031, 1.1051], blendedPrice: 4, color: '#4d4d4d', terms: {

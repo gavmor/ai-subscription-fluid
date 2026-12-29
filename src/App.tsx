@@ -141,7 +141,7 @@ export function App() {
             <Accordion.Item value="physics"><Accordion.Control>Density, buoyancy and how to play</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               Particle mass—and therefore buoyancy—rises exponentially with{' '}
-              <strong>Artificial Analysis Intelligence Index v5.1</strong> across a 6× span
+              <strong>Artificial Analysis Intelligence Index v5.1.1</strong> across a 6× span
               (<Code>0.25 × 6^((intel − 38) / 24)</Code>). Smarter models are denser and settle
               into thin, heavy strata along the floor; cheaper, faster models float on top. Drag
               through the tank to stir the column and watch gravity re-sort it, or flip{' '}
@@ -304,7 +304,7 @@ export function App() {
               Token volumes come from <Code>treemap_deepseek.csv</Code> (Wokey median quota
               measurements, December 2026), normalized to exclusive-use millions of tokens per fee
               dollar on a 3:1 uncached input/output ruler using the best consumer plan per model,
-              paired with Artificial Analysis Intelligence Index v5.1 scores.
+              paired with Artificial Analysis Intelligence Index v5.1.1 scores.
             </Text>
 
             <Text className="prose">
@@ -331,7 +331,7 @@ export function App() {
                       <Table.Th ta="right">API $/1M</Table.Th>
                       <Table.Th ta="right">M tok/$</Table.Th>
                       <Table.Th ta="right">Share · M tok/mo</Table.Th>
-                      <Table.Th ta="right">Intel v5.1</Table.Th>
+                      <Table.Th ta="right">Intel v5.1.1</Table.Th>
                       <Table.Th ta="right">Corrosion</Table.Th>
                       <Table.Th ta="right">{WEEK_WINDOW_SECONDS}s Week (5h · 7d)</Table.Th>
                     </Table.Tr>
