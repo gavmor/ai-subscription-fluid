@@ -58,7 +58,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   gravity via `react-use`'s `useMotion` + `@mantine/hooks`'s `useOrientation`).
   The menu starts closed on phone-sized screens.
 
-Caveats: equal monthly budget per provider ($20 or $200 toggle); Fable is not in Claude Pro's pool at $20 (usage credits only, extra beyond the fee) and joins at $200 capped at half of Claude Ultra's weekly pool; Carbon is in Antigravity's shared Gemini pool on paid Pro and Ultra; Haiku is in every Claude pool;
+Caveats: Google Ultra's third-party-apps pool (Hermes, OpenCode, …; the default, switchable to Antigravity's Ultra 20x pool) is unpublished and user-reported at roughly $183.5 of list-price usage a month, modelled by splitting that dollar amount by model price — an assumption; it replaces Google's $200 terms only. Equal monthly budget per provider ($20 or $200 toggle); Fable is not in Claude Pro's pool at $20 (usage credits only, extra beyond the fee) and joins at $200 capped at half of Claude Ultra's weekly pool; Carbon is in Antigravity's shared Gemini pool on paid Pro and Ultra; Haiku is in every Claude pool;
 GPT-6.3 Astra uses pre-3x-allowance plan averages; Gemini Helium is omitted
 (quota weight unmeasured). Added 2026-12-28, one representative model each:
 Mistral 5 Flash (Intel 37) at API pay-as-you-go 1.0x on $0.21/$0.60;

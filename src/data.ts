@@ -25,7 +25,29 @@ export interface ModelFluid {
   color: string;
 }
 
+export type GooglePool = 'antigravity' | 'third-party';
+
+/**
+ * Google AI Ultra's separate monthly pool for third-party apps (Hermes,
+ * OpenCode, ...) is unpublished. User reports put it at ~580M-710M
+ * tokens; the lower, ~$183.5 of list-price usage, is modelled here.
+ * It exists only on Ultra, so it replaces Google's $200 terms.
+ */
+export const THIRD_PARTY_POOL_USD = 183.5;
+
+let googlePool: GooglePool = 'third-party';
+
+export function setGooglePool(pool: GooglePool): void {
+  googlePool = pool;
+}
+
 export function planTerms(model: ModelFluid, budget: Budget): PlanTerms {
+  if (budget === 200 && model.provider === 'Google' && googlePool === 'third-party') {
+    return {
+      plan: 'Ultra, third-party-apps pool',
+      tokensPerDollar: THIRD_PARTY_POOL_USD / model.blendedPrice / budget,
+    };
+  }
   return model.terms[budget];
 }
 

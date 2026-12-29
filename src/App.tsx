@@ -27,7 +27,7 @@ import {
   requestMotionPermission,
 } from './accelerometer';
 import {
-  MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms,
+  MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, type GooglePool,
   poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget,
 } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
@@ -48,6 +48,8 @@ export function App() {
   const ratiosRef = useRef({ tank: 1, flow: 0 });
   const [activeExperiment, setActiveExperiment] = useState<'tank' | 'flow' | null>('tank');
   const [budget, setBudget] = useState<Budget>(20);
+  const [googlePool, setPool] = useState<GooglePool>('third-party');
+  setGooglePool(googlePool);
   const [allocation, setAllocation] = useState<Allocation>(() => defaultAllocation());
 
   const syncActiveExperiment = useCallback(() => {
@@ -144,7 +146,15 @@ export function App() {
               or tilt your phone/tablet to steer gravity with the accelerometer.
             </Text>
 
+            <Switch
+              size="xs"
+              label="Google Ultra: third-party-apps pool (Hermes, OpenCode, …). Off = Antigravity pool, about 15–50× larger. Applies at $200/mo."
+              checked={googlePool === 'third-party'}
+              onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
+            />
+
             <TankExperiment
+              googlePool={googlePool}
               viewportActive={activeExperiment === 'tank'}
               onVisibilityRatio={onTankRatio}
               budget={budget}
@@ -329,6 +339,9 @@ export function App() {
 
             <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
               <Text size="xs" lh={1.6}>
+                Google AI Ultra&apos;s third-party-apps pool (Hermes, OpenCode, …) is unpublished;
+                at $200 Google defaults to the user-reported ~$183.5 of list-price usage a month,
+                split by model price (an assumption), with a switch back to Antigravity&apos;s pool.
                 Equal monthly budget per provider ($20 or $200 toggle), split across its models
                 by the allocation scrubbers; at $20 Fable is not
                 included on Claude Pro, so its budget buys usage credits at list price, and at
@@ -454,6 +467,7 @@ function TankExperiment({
   onBudgetChange,
   allocation,
   onAllocationChange,
+  googlePool,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
@@ -461,6 +475,7 @@ function TankExperiment({
   onBudgetChange: (budget: Budget) => void;
   allocation: Allocation;
   onAllocationChange: (allocation: Allocation) => void;
+  googlePool: GooglePool;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -504,6 +519,11 @@ function TankExperiment({
     setSpent(0);
     setLastPour(null);
   }, [budget]);
+
+  useEffect(() => {
+    tankRef.current?.refreshPool();
+    setSpent(0);
+  }, [googlePool]);
 
   useEffect(() => {
     tankRef.current?.setAllocation(allocation);

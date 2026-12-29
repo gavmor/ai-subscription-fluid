@@ -126,6 +126,12 @@ export class FluidTank {
     if (this.sim !== null) this.init();
   }
 
+  /** Pool terms are read from data.ts at init; this just rebuilds the tank. */
+  refreshPool(): void {
+    this.pours = [];
+    if (this.sim !== null) this.init();
+  }
+
   setAllocation(allocation: Allocation): void {
     this.allocation = allocation;
     this.pours = [];

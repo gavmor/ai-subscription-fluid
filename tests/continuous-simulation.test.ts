@@ -11,7 +11,7 @@ import {
   modelCorrosionPower,
   modelQuota,
 } from '../src/flowSimulation.ts';
-import { MODELS } from '../src/data.ts';
+import { MODELS, planTerms, setGooglePool } from '../src/data.ts';
 
 function mockModule() {
   const emitted: number[][] = [], gravity: number[][] = [], reactions: number[][] = [], drainMasks: number[] = [];
@@ -233,10 +233,29 @@ test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, 
   assert.equal(fable20.payAsYouGo, true, 'Fable at $20 is usage credits at list');
   assert.equal(fable200.payAsYouGo, false, 'Fable at $200 is Claude Ultra subscription');
   assert.ok(Math.abs(fable200.sessionsToExhaustWeek - 2) < 0.05, '50% cap drains weekly pool in 2 sessions');
+  setGooglePool('antigravity');
   const hydro200 = modelQuota(MODELS[0], 200);
   assert.ok(hydro200.weekParticles > fable200.weekParticles * 10, 'Hydrogen Ultra pool dwarfs capped Fable');
+  setGooglePool('third-party');
   const deepseek200 = modelQuota(MODELS[9], 200);
   assert.equal(deepseek200.payAsYouGo, true);
+});
+
+test('Google third-party pool replaces only the $200 Google terms, by 15-55x', () => {
+  for (const m of MODELS) {
+    setGooglePool('antigravity');
+    const base20 = planTerms(m, 20).tokensPerDollar;
+    const base200 = planTerms(m, 200).tokensPerDollar;
+    setGooglePool('third-party');
+    assert.equal(planTerms(m, 20).tokensPerDollar, base20, `${m.name} $20 unchanged`);
+    const ratio = base200 / planTerms(m, 200).tokensPerDollar;
+    if (m.provider === 'Google') {
+      assert.ok(ratio > 15 && ratio < 55, `${m.name} ${ratio}`);
+      assert.ok(Math.abs(planTerms(m, 200).tokensPerDollar - 183.5 / m.blendedPrice / 200) < 1e-9);
+    } else {
+      assert.equal(ratio, 1, `${m.name} unchanged`);
+    }
+  }
 });
 
 test('two-scrubber allocation preserves the other ratio and sums to one pool', async () => {
