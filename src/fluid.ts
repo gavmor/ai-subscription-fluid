@@ -1,4 +1,4 @@
-import { INTEL_BINS, MODELS, binIntelligence, defaultAllocation, modelRgb, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
+import { INTEL_BINS, MODELS, binIntelligence, getIntelMode, defaultAllocation, modelRgb, monthlyTokens, particlesPerMonth, shareFor, spigotRadius, type Allocation, type Budget } from './data';
 
 export const TANK_WIDTH = 760;
 export const TANK_HEIGHT = 500;
@@ -228,7 +228,7 @@ export class FluidTank {
       if (n === 0) continue;
       let added = 0;
       for (let k = 0; k < n; k++) {
-        const bin = Math.min(INTEL_BINS - 1, Math.floor(Math.random() * INTEL_BINS));
+        const bin = getIntelMode() === 'mean' ? 0 : Math.min(INTEL_BINS - 1, Math.floor(Math.random() * INTEL_BINS));
         added += Module._pvfs_add_particles_vel!(
           this.sim, 1, pour.modelIndex * INTEL_BINS + bin, x - r, 24, x + r, 36, 0, 3, 1.5,
         );
@@ -268,11 +268,17 @@ export class FluidTank {
       const d = MODELS[i];
       const bandH = ((this.height - 60) * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation);
       const total = Math.round((TOTAL_PARTICLES * monthlyTokens(d, this.budget) * shareFor(i, this.budget, this.allocation)) / sumFor(this.budget, this.allocation));
-      for (let bin = 0; bin < INTEL_BINS; bin++) {
-        Module._pvfs_add_particles!(
-          sim, Math.round(total / INTEL_BINS), i * INTEL_BINS + bin,
-          8, yBottom - bandH, this.width - 8, yBottom,
-        );
+      if (getIntelMode() === 'mean') {
+        // One material per model: distinct bin materials are immiscible
+        // phases in the solver and would stay mottled even at equal mass.
+        Module._pvfs_add_particles!(sim, total, i * INTEL_BINS, 8, yBottom - bandH, this.width - 8, yBottom);
+      } else {
+        for (let bin = 0; bin < INTEL_BINS; bin++) {
+          Module._pvfs_add_particles!(
+            sim, Math.round(total / INTEL_BINS), i * INTEL_BINS + bin,
+            8, yBottom - bandH, this.width - 8, yBottom,
+          );
+        }
       }
       yBottom -= bandH;
     }
