@@ -197,37 +197,45 @@ export function particlesPerMonth(model: ModelFluid, budget: Budget, share: numb
 
 
 /**
- * Intelligence is brightness: opaque HSL lightness scaled across the
- * model's intelligence range, provider hue and saturation preserved.
- * (Alpha was rejected: overlapping particles composite, so apparent
- * brightness also encoded local density. Saturation was rejected:
- * ordering by saturation is weak and low-end models lose provider hue.)
+ * Intelligence is brightness: OKLCH lightness scaled across the
+ * intelligence range at constant chroma and hue, so brighter never
+ * reads as less saturated. (HSL lightness failed that: chroma peaks
+ * at 50% lightness, so Hydrogen looked more saturated than Carbon.
+ * Alpha was rejected: stacking confounded brightness with density.
+ * Saturation was rejected: weak ordering, low end loses provider hue.)
  */
-export function modelColor(model: ModelFluid): string {
+export function modelRgb(model: ModelFluid): [number, number, number] {
   const n = parseInt(model.color.slice(1), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  let h = 0;
-  if (d) {
-    if (mx === r) h = (((g - b) / d) % 6 + 6) % 6;
-    else if (mx === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-  }
-  const l0 = (mx + mn) / 2;
-  const sat = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  const srgb = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const lin = srgb.map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  const [r, g, b] = lin;
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s2 = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L0 = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s2;
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s2;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s2;
+  const chroma = Math.hypot(A, B);
+  const hue = Math.atan2(B, A);
   const t = Math.max(0, Math.min(1, (model.intelligence - 34) / 28));
-  const lightness = 20 + 48 * t;
-  return `hsl(${h.toFixed(0)}, ${(sat * 100).toFixed(0)}%, ${lightness.toFixed(0)}%)`;
+  const L = 0.32 + 0.48 * t;
+  void L0;
+  const a2 = chroma * Math.cos(hue), b2 = chroma * Math.sin(hue);
+  const l2 = Math.pow(L + 0.3963377774 * a2 + 0.2158037573 * b2, 3);
+  const m2 = Math.pow(L - 0.1055613458 * a2 - 0.0638541728 * b2, 3);
+  const s3 = Math.pow(L - 0.0894841775 * a2 - 1.2914855480 * b2, 3);
+  const out = [
+    4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s3,
+    -1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s3,
+    -0.0041960863 * l2 - 0.7034186147 * m2 + 1.7076147010 * s3,
+  ];
+  return out.map((v) => {
+    const srgbV = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(0, v), 1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, srgbV)) * 255);
+  }) as [number, number, number];
 }
 
-export function modelRgb(model: ModelFluid): [number, number, number] {
-  const m = modelColor(model).match(/hsl\((\d+), (\d+)%, (\d+)%\)/)!;
-  const h = Number(m[1]) / 360, sat = Number(m[2]) / 100, li = Number(m[3]) / 100;
-  const c = (1 - Math.abs(2 * li - 1)) * sat;
-  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
-  const mm = li - c / 2;
-  const seg = Math.floor(h * 6) % 6;
-  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][seg];
-  return rgb.map((v) => Math.round((v + mm) * 255)) as [number, number, number];
+export function modelColor(model: ModelFluid): string {
+  const [r, g, b] = modelRgb(model);
+  return `rgb(${r}, ${g}, ${b})`;
 }
