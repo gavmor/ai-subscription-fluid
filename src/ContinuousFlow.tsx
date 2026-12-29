@@ -220,13 +220,12 @@ export interface ContinuousFlowProps {
   /** Reports this experiment's visible intersection ratio [0, 1] to the page coordinator. */
   onVisibilityRatio?: (ratio: number) => void;
   budget?: Budget;
-  onBudgetChange?: (budget: Budget) => void;
   allocation?: Allocation;
 }
 
 const OBSERVER_THRESHOLDS = [0, 0.1, 0.25, 0.5, 0.75, 1];
 
-export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, onBudgetChange, allocation = defaultAllocation() }: ContinuousFlowProps = {}) {
+export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budget = 20, allocation = defaultAllocation() }: ContinuousFlowProps = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const guiHost = useRef<HTMLDivElement>(null);
@@ -834,7 +833,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                     label={
                       <Group justify="space-between" gap={6} wrap="nowrap" w="100%">
                         <Group gap={6} wrap="nowrap">
-                          <span class="swatch-dot" style={{ background: mod.color }} />
+                          <span class="swatch-dot" style={{ background: modelColor(mod) }} />
                           <span>{laneCount === 1 ? 'Solo lane' : `Lane ${lane + 1}`}</span>
                         </Group>
                         {laneCount > MIN_FLOW_LANES && (
@@ -892,17 +891,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
               <Group gap="sm" align="center" wrap="wrap">
-                <Text size="xs" fw={500}>Budget</Text>
-                <SegmentedControl
-                  size="xs"
-                  value={String(budget)}
-                  onChange={(v: string) => onBudgetChange?.(Number(v) as Budget)}
-                  data={[
-                    { label: '$20/mo', value: '20' },
-                    { label: '$200/mo', value: '200' },
-                  ]}
-                  aria-label="Monthly budget per model"
-                />
                 <Text size="xs" fw={500}>Prompt brush</Text>
                 <SegmentedControl
                   size="xs"
@@ -942,8 +930,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
 
             <Divider />
 
-            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-              <Group gap="sm" wrap="wrap">
+            <Group gap="sm" wrap="wrap">
                 {OBSTACLE_MATERIALS.map((m) => {
                   const pct = Math.round((materialShares[m.id] ?? 0) * 100);
                   return (
@@ -955,8 +942,9 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                     </Group>
                   );
                 })}
-              </Group>
-              <Group gap="xs" wrap="wrap">
+            </Group>
+            <Divider />
+            <Group justify="flex-end" gap="xs" wrap="wrap">
                 <Button variant="default" size="xs" onClick={() => setResetTick((t) => t + 1)}>
                   Reset
                 </Button>
@@ -966,7 +954,6 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                 <Button variant="default" size="xs" onClick={toggleFullscreen}>
                   {fullscreen ? 'Exit full screen' : 'Full screen'}
                 </Button>
-              </Group>
             </Group>
           </Stack>
         </Paper>

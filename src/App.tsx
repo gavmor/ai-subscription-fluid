@@ -124,7 +124,7 @@ export function App() {
             <Accordion.Item value="budget"><Accordion.Control>The premise: one equal budget per provider</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               Suppose every model gets the same <strong>monthly budget</strong> — $20 or $200,
-              toggle below — poured into one glass tank, each on the best plan that fits it and
+              toggle in the Scenario panel — poured into one glass tank, each on the best plan that fits it and
               pay-as-you-go providers spending it literally. Equal commitment for everyone, so
               subscription and pay-as-you-go volumes are commensurate; the toggle exists because
               several models change price tier between the two budgets (Fable is not in Claude
@@ -132,7 +132,7 @@ export function App() {
               capped at half of Claude Ultra; Carbon is in Antigravity&apos;s shared Gemini pool
               on paid Pro and Ultra alike). No model gets the whole
               budget by default: each provider&apos;s budget is split across its models with the
-              two-scrubber sliders under the tank — drag a divider and the other two shares keep
+              two-scrubber sliders in the Scenario panel — drag a divider and the other two shares keep
               their ratio. Particle count is proportional to allocated monthly tokens on a 3:1
               uncached input/output ruler.
             </Text>
@@ -151,15 +151,43 @@ export function App() {
             </Accordion.Panel></Accordion.Item>
             </Accordion>
 
+
+            <Paper withBorder radius="md" p="sm" className="control-panel scenario-panel">
+              <Stack gap="sm">
+                <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                  <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                    Scenario — applies to both experiments
+                  </Text>
+                  <SegmentedControl
+                    size="xs"
+                    value={String(budget)}
+                    onChange={(v: string) => setBudget(Number(v) as Budget)}
+                    data={[
+                      { label: '$20/mo', value: '20' },
+                      { label: '$200/mo', value: '200' },
+                    ]}
+                    aria-label="Monthly budget per provider"
+                  />
+                  <Switch
+                    size="xs"
+                    label="Google: third-party-apps pool"
+                    description={budget === 200 ? 'Off = Antigravity pool, ~15–50× larger' : 'Ultra only ($200/mo)'}
+                    disabled={budget !== 200}
+                    checked={googlePool === 'third-party'}
+                    onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
+                  />
+                </Group>
+                <Divider />
+                <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
+              </Stack>
+            </Paper>
+
             <TankExperiment
               googlePool={googlePool}
-              onGooglePoolChange={setPool}
               viewportActive={activeExperiment === 'tank'}
               onVisibilityRatio={onTankRatio}
               budget={budget}
-              onBudgetChange={setBudget}
               allocation={allocation}
-              onAllocationChange={setAllocation}
             />
 
             <Text size="sm" c="dimmed" className="prose-caption">
@@ -234,7 +262,6 @@ export function App() {
               viewportActive={activeExperiment === 'flow'}
               onVisibilityRatio={onFlowRatio}
               budget={budget}
-              onBudgetChange={setBudget}
               allocation={allocation}
             />
 
@@ -304,7 +331,7 @@ export function App() {
                         <Table.Tr key={m.name}>
                           <Table.Td>
                             <Group gap={8} wrap="nowrap">
-                              <span class="swatch-dot" style={{ background: m.color }} />
+                              <span class="swatch-dot" style={{ background: modelColor(m) }} />
                               <div>
                                 <Text size="sm" fw={600} lh={1.2}>{m.name}</Text>
                                 <Text size="xs" c="dimmed" lh={1.2}>{m.provider}</Text>
@@ -473,20 +500,14 @@ function TankExperiment({
   viewportActive,
   onVisibilityRatio,
   budget,
-  onBudgetChange,
   allocation,
-  onAllocationChange,
   googlePool,
-  onGooglePoolChange,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
   budget: Budget;
-  onBudgetChange: (budget: Budget) => void;
   allocation: Allocation;
-  onAllocationChange: (allocation: Allocation) => void;
   googlePool: GooglePool;
-  onGooglePoolChange: (pool: GooglePool) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -757,27 +778,9 @@ function TankExperiment({
             <Divider />
 
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-              <SegmentedControl
-                size="xs"
-                value={String(budget)}
-                onChange={(v: string) => onBudgetChange(Number(v) as Budget)}
-                data={[
-                  { label: '$20/mo', value: '20' },
-                  { label: '$200/mo', value: '200' },
-                ]}
-                aria-label="Monthly budget per model"
-              />
               <Switch
                 size="xs"
-                label="Google: third-party-apps pool"
-                description={budget === 200 ? 'Off = Antigravity pool, ~15–50× larger' : 'Ultra only ($200/mo)'}
-                disabled={budget !== 200}
-                checked={googlePool === 'third-party'}
-                onChange={(e: { currentTarget: HTMLInputElement }) => onGooglePoolChange(e.currentTarget.checked ? 'third-party' : 'antigravity')}
-              />
-              <Switch
-                size="xs"
-                label="Cream rises (invert buoyancy: smarter models float)"
+                label="Cream rises (tank only: invert buoyancy, smarter models float)"
                 checked={creamRises}
                 onChange={(e: { currentTarget: HTMLInputElement }) => {
                   void setCreamRises(e.currentTarget.checked);
@@ -785,38 +788,36 @@ function TankExperiment({
                   setSpent(0);
                 }}
               />
-              <Group gap="xs" wrap="wrap">
-                <Button variant="default" size="xs" onClick={() => tankRef.current?.stir()}>
-                  Stir
-                </Button>
-                <Button
-                  variant="default"
-                  size="xs"
-                  onClick={() => {
-                    tankRef.current?.reset();
-                    setSpent(0);
-                  }}
-                >
-                  Reset
-                </Button>
-                <Button
-                  variant="default"
-                  size="xs"
-                  onClick={() => {
-                    setRunning(!running);
-                    tankRef.current?.setRunning(!running);
-                  }}
-                >
-                  {running ? 'Pause' : 'Play'}
-                </Button>
-                <Button variant="default" size="xs" onClick={toggleFullscreen}>
-                  {fullscreen ? 'Exit full screen' : 'Full screen'}
-                </Button>
-              </Group>
+              <Button variant="default" size="xs" onClick={() => tankRef.current?.stir()}>
+                Stir
+              </Button>
             </Group>
-
             <Divider />
-            <AllocationSliders allocation={allocation} budget={budget} onChange={onAllocationChange} />
+            <Group justify="flex-end" gap="xs" wrap="wrap">
+              <Button
+                variant="default"
+                size="xs"
+                onClick={() => {
+                  tankRef.current?.reset();
+                  setSpent(0);
+                }}
+              >
+                Reset
+              </Button>
+              <Button
+                variant="default"
+                size="xs"
+                onClick={() => {
+                  setRunning(!running);
+                  tankRef.current?.setRunning(!running);
+                }}
+              >
+                {running ? 'Pause' : 'Play'}
+              </Button>
+              <Button variant="default" size="xs" onClick={toggleFullscreen}>
+                {fullscreen ? 'Exit full screen' : 'Full screen'}
+              </Button>
+            </Group>
           </Stack>
         </Paper>
       </div>
