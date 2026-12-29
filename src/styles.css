@@ -514,3 +514,25 @@ footer a {
   z-index: 2;
   touch-action: none;
 }
+
+
+/* Touch: taller bars and fat handles; the whole bar is the grab target. */
+@media (pointer: coarse) {
+  .alloc-bar {
+    height: 40px;
+    margin: 6px 0;
+  }
+
+  .alloc-segment {
+    font-size: 11px;
+  }
+
+  .alloc-scrubber {
+    top: -6px;
+    width: 22px;
+    height: 52px;
+    margin-left: -11px;
+    border-radius: 11px;
+    border-width: 3px;
+  }
+}

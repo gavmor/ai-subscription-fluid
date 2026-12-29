@@ -831,9 +831,25 @@ function AllocationSliders({
               ref={(el: HTMLDivElement | null) => {
                 if (dragRef.current?.provider === p.name && el) dragRef.current.el = el;
               }}
+              onPointerDown={(e: PointerEvent) => {
+                // Grab anywhere on the bar: nearest divider wins, so a
+                // finger never has to land on the 12px handle itself.
+                const el = e.currentTarget as HTMLDivElement;
+                const rect = el.getBoundingClientRect();
+                const pos = (e.clientX - rect.left) / rect.width;
+                let divider = 0;
+                let best = Infinity;
+                cumulative.forEach((c, k) => {
+                  const d = Math.abs(c - pos);
+                  if (d < best) { best = d; divider = k; }
+                });
+                dragRef.current = { provider: p.name, divider, el };
+                el.setPointerCapture?.(e.pointerId);
+                applyDrag(e.clientX);
+              }}
               onPointerMove={(e: PointerEvent) => applyDrag(e.clientX)}
               onPointerUp={() => { dragRef.current = null; }}
-              onPointerLeave={() => { dragRef.current = null; }}
+              onPointerCancel={() => { dragRef.current = null; }}
             >
               {models.map((m, i) => (
                 <div
@@ -852,11 +868,6 @@ function AllocationSliders({
                   role="slider"
                   aria-label={`${p.name} divider ${divider + 1}`}
                   aria-valuenow={Math.round(pos * 100)}
-                  onPointerDown={(e: PointerEvent) => {
-                    const el = (e.currentTarget as HTMLDivElement).parentElement as HTMLDivElement;
-                    dragRef.current = { provider: p.name, divider, el };
-                    el.setPointerCapture?.(e.pointerId);
-                  }}
                 />
               ))}
             </div>
