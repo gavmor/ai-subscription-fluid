@@ -179,9 +179,9 @@ export function App() {
               <strong>7-day weekly pool</strong> (Tier 2). You can burst at full throughput inside
               one session until the 5-hour bar empties, cool down until the next session opens, and
               repeat—until consecutive heavy sessions drain the 7-day weekly pool and lock the
-              nozzle out until the week resets. For a commensurate comparison, pay-as-you-go
-              lanes cap at the dollar equivalent: the same session share of the same weekly
-              dollar slice, at the same emit rate — no lane wins by pouring faster.
+              nozzle out until the week resets. Pay-as-you-go lanes cap monthly only, matching
+              the pay schedule: the whole month's dollar-equivalent volume at the same emit
+              rate, no session or weekly wall — no lane wins by pouring faster.
             </Text>
 
             <Text className="prose">
@@ -316,7 +316,7 @@ export function App() {
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {q.payAsYouGo
-                              ? `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap (dollar-capped)`
+                              ? `monthly cap only · ${q.sessionBurstDuration.toFixed(0)}s pour, then ${q.weeklyLockoutDuration.toFixed(0)}s to next month`
                               : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
                           </Table.Td>
                         </Table.Tr>
@@ -373,7 +373,7 @@ export function App() {
                 <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>02 · Uptime vs. Bite</Text>
                 <Title order={4} mb="xs">Dollar-capped pay-as-you-go deflects off bones</Title>
                 <Text size="sm" c="dimmed" lh={1.55}>
-                  DeepSeek&apos;s dollar-capped stream competes on volume alone on soft
+                  DeepSeek&apos;s monthly-capped stream competes on volume alone on soft
                   cladding—yet its 0.35× potency
                   neutralizes rapidly once it hits the 0.015×-wear iron-granite skeleton.
                 </Text>

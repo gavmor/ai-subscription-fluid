@@ -7,6 +7,7 @@ import {
   FlowSimulation,
   SESSION_WINDOW_SECONDS,
   WEEK_WINDOW_SECONDS,
+  WEEKS_PER_MONTH,
   modelCorrosionPower,
   modelQuota,
 } from '../src/flowSimulation.ts';
@@ -121,28 +122,32 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
   }
 });
 
-test('pay-as-you-go caps at the dollar equivalent of the subscription', () => {
+test('pay-as-you-go caps monthly only, at the dollar equivalent', () => {
   const mock = mockModule();
-  const deepseekSpec = modelQuota(MODELS[9]);
-  assert.equal(deepseekSpec.payAsYouGo, true);
-  assert.equal(deepseekSpec.emitRate, 80, 'universal emit rate');
-  assert.ok(Math.abs(deepseekSpec.sessionParticles / deepseekSpec.weekParticles - 0.25) < 0.01,
-    'same session share of the weekly dollar slice as a subscription');
-  assert.ok(deepseekSpec.sessionCooldownDuration > 0, 'session cooldown applies');
+  const spec = modelQuota(MODELS[9]);
+  assert.equal(spec.payAsYouGo, true);
+  assert.equal(spec.emitRate, 80, 'universal emit rate');
+  assert.equal(spec.sessionParticles, spec.weekParticles, 'no session wall: whole month spendable');
+  assert.equal(spec.sessionCooldownDuration, 0, 'no hourly cap');
+  assert.ok(Math.abs(spec.weekWindow - WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH) < 1e-9, 'monthly window');
 
   const flow = new FlowSimulation(9); // DeepSeek
   try {
     let sawCooldown = false;
-    const frames = WEEK_WINDOW_SECONDS * 60;
+    let sawMonthlyCap = false;
+    const frames = Math.ceil(spec.weekWindow * 60);
     for (let f = 0; f < frames; f++) {
       flow.step(1 / 60, 1);
-      if (flow.getQuotaStatus().state === 'session_cooldown') sawCooldown = true;
+      const st = flow.getQuotaStatus().state;
+      if (st === 'session_cooldown') sawCooldown = true;
+      if (st === 'weekly_cap') sawMonthlyCap = true;
     }
-    assert.ok(sawCooldown, 'pay-as-you-go enters session cooldown at the dollar cap');
-    const afterWeek = flow.getQuotaStatus();
-    assert.ok(Math.abs(afterWeek.emittedTotal - deepseekSpec.weekParticles) <= 2,
-      `expected ~${deepseekSpec.weekParticles} particles over 1 week, got ${afterWeek.emittedTotal}`);
-    assert.ok(mock.emitted.length > 10, 'emissions throughout the week');
+    assert.equal(sawCooldown, false, 'never session-cools');
+    assert.equal(sawMonthlyCap, true, 'hits the monthly cap');
+    const after = flow.getQuotaStatus();
+    assert.ok(Math.abs(after.emittedTotal - spec.weekParticles) <= 2,
+      `expected ~${spec.weekParticles} particles over the month, got ${after.emittedTotal}`);
+    assert.ok(mock.emitted.length > 10);
   } finally {
     flow.destroy();
   }

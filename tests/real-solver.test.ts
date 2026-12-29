@@ -76,7 +76,7 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
   assert.equal(fable.sawWeeklyCap, true, 'Astra hit 7d weekly cap after Session 2 burst');
   assert.equal(fable.status.state, 'weekly_cap');
 
-  assert.equal(deepseek.sawSessionCooldown, true, 'DeepSeek dollar-capped enters session cooldown');
+  assert.equal(deepseek.sawSessionCooldown, false, 'DeepSeek monthly cap only: no session cooldown');
   assert.equal(deepseek.sawWeeklyCap, false, 'DeepSeek pay-as-you-go never hits weekly cap');
   assert.notEqual(deepseek.status.state, 'weekly_cap');
   assert.ok(deepseek.castleRemaining < deepseek.initialCastle, 'DeepSeek corroded castle steadily');
@@ -145,7 +145,7 @@ test('three side-by-side comparison lanes run independently with distinct quota 
     for (let f = 0; f < 180; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
-    assert.equal(lanes[0].getQuotaStatus().state, 'session_cooldown');
+    assert.equal(lanes[0].getQuotaStatus().state, 'pouring');
     assert.equal(lanes[1].getQuotaStatus().state, 'pouring');
     assert.equal(lanes[2].getQuotaStatus().state, 'session_cooldown');
 

@@ -97,4 +97,4 @@ with inlined WASM (`dist/pvfs2d.js`) and generated TypeScript definitions
 
 Live: https://www.gavmor.com/ai-subscription-fluid/
 
-Corrosion rig commensurability: every lane, pay-as-you-go included, caps at the same session share (uniform 0.25 of the weekly dollar slice; Fable 0.5 and Ollama credits 1 are real caps) and the same universal emit rate, so delivery speed never encodes quota size; reaction rate scales with budget so corrosion per token is invariant across the $20/$200 toggle.
+Corrosion rig commensurability: subscriptions cap at a uniform session share (0.25 of the weekly dollar slice; Fable 0.5 and Ollama credits 1 are real caps) while pay-as-you-go caps monthly only, matching the pay schedule, at the dollar equivalent and the same universal emit rate, so delivery speed never encodes quota size; reaction rate scales with budget so corrosion per token is invariant across the $20/$200 toggle.

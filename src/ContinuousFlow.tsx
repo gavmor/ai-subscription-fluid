@@ -516,7 +516,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       if (statusEl) {
         statusEl.style.color = statusColor;
         statusEl.textContent = quota.state === 'payg'
-          ? 'PAYG · DOLLAR-CAPPED'
+          ? 'PAYG · MONTHLY CAP'
           : quota.state === 'pouring'
             ? `POURING · S${quota.session} · 7d ${Math.round(quota.weekFraction * 100)}%`
             : isSessionCooldown

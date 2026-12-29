@@ -99,6 +99,10 @@ export interface QuotaSpec {
   sessionsToExhaustWeek: number;
   /** Seconds spent locked out at the weekly cap before the 7-day reset. */
   weeklyLockoutDuration: number;
+  /** Simulated seconds per session window (5h; a full month for pay-as-you-go). */
+  sessionWindow: number;
+  /** Simulated seconds per pool window (7d; a full month for pay-as-you-go). */
+  weekWindow: number;
 }
 
 export type QuotaState = 'payg' | 'pouring' | 'session_cooldown' | 'weekly_cap';
@@ -130,16 +134,35 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
   const scale = WEEK_PARTICLES_PER_MILLION * (20 / budget);
   const weekParticles = Math.max(1, Math.round((monthlyTokens(model, budget) * allocShare / WEEKS_PER_MONTH) * scale));
   const terms = planTerms(model, budget);
-  // Commensurate caps for everyone, pay-as-you-go included: the same
-  // session share of the weekly dollar slice (uniform 0.25, Google's
-  // measured 5h/weekly ratio, unless a real cap is known: Fable 0.5,
-  // Ollama credits 1) and the same universal emit rate, so delivery
-  // speed never encodes quota size. Pay-as-you-go is capped at the
-  // dollar equivalent of the subscription: it may not burst more
-  // dollars per session than the fee allocation allows.
+  // Commensurate caps: subscriptions share a uniform session share
+  // (0.25, Google's measured 5h/weekly ratio, unless a real cap is
+  // known: Fable 0.5, Ollama credits 1); pay-as-you-go caps monthly
+  // only, at the dollar equivalent of the subscription. Everyone
+  // pours at the same universal emit rate, so delivery speed never
+  // encodes quota size.
+  const emitRate = BURST_PARTICLES_PER_SECOND;
+  if (terms.payAsYouGo) {
+    // Monthly cap only, matching the pay schedule: the whole month's
+    // dollar-equivalent volume is spendable at the universal emit rate,
+    // with no session or weekly wall; the next month refills it.
+    const monthParticles = Math.max(1, Math.round(monthlyTokens(model, budget) * allocShare * scale));
+    const monthWindow = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
+    const burst = Math.min(monthWindow, monthParticles / emitRate);
+    return {
+      payAsYouGo: true,
+      weekParticles: monthParticles,
+      sessionParticles: monthParticles,
+      emitRate,
+      sessionBurstDuration: burst,
+      sessionCooldownDuration: 0,
+      sessionsToExhaustWeek: 1,
+      weeklyLockoutDuration: Math.max(0, monthWindow - burst),
+      sessionWindow: monthWindow,
+      weekWindow: monthWindow,
+    };
+  }
   const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, terms.sessionCapShare ?? 0.25));
   const sessionParticles = Math.max(1, Math.min(weekParticles, Math.ceil(weekParticles * share)));
-  const emitRate = BURST_PARTICLES_PER_SECOND;
   const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / emitRate);
   const sessionCooldownDuration = Math.max(0, SESSION_WINDOW_SECONDS - sessionBurstDuration);
   const fullSessions = Math.floor(weekParticles / sessionParticles);
@@ -157,6 +180,8 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
     sessionCooldownDuration,
     sessionsToExhaustWeek: weekParticles / sessionParticles,
     weeklyLockoutDuration,
+    sessionWindow: SESSION_WINDOW_SECONDS,
+    weekWindow: WEEK_WINDOW_SECONDS,
   };
 }
 
@@ -299,9 +324,9 @@ export class FlowSimulation {
   /** Current two-tier (5h session + 7d weekly) quota status for HUD display and nozzle state. */
   getQuotaStatus(): QuotaStatus {
     if (this.weekRemaining === 0) {
-      const remaining = Math.max(0, WEEK_WINDOW_SECONDS - this.weekElapsed);
+      const remaining = Math.max(0, this.quota.weekWindow - this.weekElapsed);
       const lockStart = this.weeklyLockoutStart ?? 0;
-      const lockSpan = Math.max(1e-6, WEEK_WINDOW_SECONDS - lockStart);
+      const lockSpan = Math.max(1e-6, this.quota.weekWindow - lockStart);
       const recharge = Math.max(0, Math.min(1, (this.weekElapsed - lockStart) / lockSpan));
       return {
         state: 'weekly_cap',
@@ -325,7 +350,7 @@ export class FlowSimulation {
         emittedTotal: this.emittedTotal,
       };
     }
-    const remaining = Math.max(0, SESSION_WINDOW_SECONDS - this.sessionElapsed);
+    const remaining = Math.max(0, this.quota.sessionWindow - this.sessionElapsed);
     const cdElapsed = Math.max(0, this.sessionElapsed - this.quota.sessionBurstDuration);
     const recharge = this.quota.sessionCooldownDuration > 1e-6
       ? Math.max(0, Math.min(1, cdElapsed / this.quota.sessionCooldownDuration))
@@ -453,8 +478,8 @@ export class FlowSimulation {
 
         let remDt = safeDt;
         while (remDt > 1e-9) {
-          const toSessionReset = SESSION_WINDOW_SECONDS - this.sessionElapsed;
-          const toWeekReset = WEEK_WINDOW_SECONDS - this.weekElapsed;
+          const toSessionReset = this.quota.sessionWindow - this.sessionElapsed;
+          const toWeekReset = this.quota.weekWindow - this.weekElapsed;
           const slice = Math.min(remDt, toSessionReset, toWeekReset);
           const avail = Math.min(this.sessionRemaining, this.weekRemaining);
           if (avail > 0) {
@@ -465,7 +490,7 @@ export class FlowSimulation {
             this.weekRemaining -= n;
             emit += n;
             if (this.weekRemaining === 0 && this.weeklyLockoutStart === null) {
-              this.weeklyLockoutStart = Math.min(WEEK_WINDOW_SECONDS, this.weekElapsed + slice);
+              this.weeklyLockoutStart = Math.min(this.quota.weekWindow, this.weekElapsed + slice);
               this.carry = 0;
             } else if (this.sessionRemaining === 0) {
               this.carry = 0;
@@ -474,7 +499,7 @@ export class FlowSimulation {
           this.sessionElapsed += slice;
           this.weekElapsed += slice;
           remDt -= slice;
-          if (this.weekElapsed >= WEEK_WINDOW_SECONDS - 1e-9) {
+          if (this.weekElapsed >= this.quota.weekWindow - 1e-9) {
             this.weekElapsed = 0;
             this.sessionElapsed = 0;
             this.week += 1;
@@ -483,7 +508,7 @@ export class FlowSimulation {
             this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
             this.weeklyLockoutStart = null;
             this.carry = 0;
-          } else if (this.sessionElapsed >= SESSION_WINDOW_SECONDS - 1e-9) {
+          } else if (this.sessionElapsed >= this.quota.sessionWindow - 1e-9) {
             this.sessionElapsed = 0;
             this.session = Math.min(SESSIONS_PER_WEEK, this.session + 1);
             this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
