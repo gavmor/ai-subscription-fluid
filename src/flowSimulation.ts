@@ -48,7 +48,7 @@ export const FLOW_LANES = 3;
 export const MIN_FLOW_LANES = 1;
 export const MAX_FLOW_LANES = 6;
 export const MAX_FLOW_PARTICLES = 9000;
-export const DEFAULT_FLOW_MODELS: readonly number[] = [9, 0, 5]; // DeepSeek (38), Hydrogen (50), Astra (61)
+export const DEFAULT_FLOW_MODELS: readonly number[] = [10, 0, 5]; // DeepSeek (38), Hydrogen (50), Astra (61)
 
 /** Simulated seconds per 5-hour rolling session burst window. */
 export const SESSION_WINDOW_SECONDS = 5;

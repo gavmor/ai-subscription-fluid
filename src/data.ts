@@ -79,6 +79,10 @@ export const MODELS: ModelFluid[] = [
   { provider: 'OpenAI', name: 'Astra', intelligence: 61, blendedPrice: 16, color: '#2e7d6b', terms: {
     20: { plan: 'ChatGPT Plus', tokensPerDollar: 1.8552 },
     200: { plan: 'ChatGPT Pro 200', tokensPerDollar: 1.2445 } } },
+  // Haiku is in every Claude plan's pool; listed first, as the smallest Anthropic model.
+  { provider: 'Anthropic', name: 'Haiku', intelligence: 34, blendedPrice: 0.2, color: '#c25e3a', terms: {
+    20: { plan: 'Claude Pro', tokensPerDollar: 222.0833 },
+    200: { plan: 'Claude Ultra', tokensPerDollar: 213.8667 } } },
   { provider: 'Anthropic', name: 'Sonnet', intelligence: 52, blendedPrice: 4, color: '#c25e3a', terms: {
     20: { plan: 'Claude Pro', tokensPerDollar: 11.1042 },
     200: { plan: 'Claude Ultra', tokensPerDollar: 10.6933 } } },
@@ -100,10 +104,6 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Ollama Cloud', name: 'Kimi K3.1 Pro', intelligence: 43, blendedPrice: 4, color: '#4d4d4d', terms: {
     20: { plan: 'Cloud Pro credits', sessionCapShare: 1, tokensPerDollar: 0.75 },
     200: { plan: 'Cloud Max + credits', sessionCapShare: 1, tokensPerDollar: 0.5 } } },
-  // Haiku is in every Claude plan's pool; appended last to keep indices stable.
-  { provider: 'Anthropic', name: 'Haiku', intelligence: 34, blendedPrice: 0.2, color: '#c25e3a', terms: {
-    20: { plan: 'Claude Pro', tokensPerDollar: 222.0833 },
-    200: { plan: 'Claude Ultra', tokensPerDollar: 213.8667 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [

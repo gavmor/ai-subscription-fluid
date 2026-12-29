@@ -25,21 +25,21 @@ test('creamRisesParser parses booleans with default false', () => {
 });
 
 test('flowModelsParser round-trips arbitrary 1..6 lane model lists and rejects invalid inputs', () => {
-  assert.deepEqual(flowModelsParser.parse('fable'), [8]);
-  assert.deepEqual(flowModelsParser.parse('deepseek,fable'), [9, 8]);
-  assert.deepEqual(flowModelsParser.parse('deepseek,hydrogen,fable'), [9, 0, 8]);
-  assert.deepEqual(flowModelsParser.parse('Opus,ASTRA,Sonnet'), [7, 5, 6]);
+  assert.deepEqual(flowModelsParser.parse('fable'), [9]);
+  assert.deepEqual(flowModelsParser.parse('deepseek,fable'), [10, 9]);
+  assert.deepEqual(flowModelsParser.parse('deepseek,hydrogen,fable'), [10, 0, 9]);
+  assert.deepEqual(flowModelsParser.parse('Opus,ASTRA,Sonnet'), [8, 5, 7]);
   assert.deepEqual(flowModelsParser.parse('0,1,2,3,4,5'), [0, 1, 2, 3, 4, 5]);
-  assert.equal(flowModelsParser.serialize([8]), 'fable');
-  assert.equal(flowModelsParser.serialize([9, 0, 8]), 'deepseek,hydrogen,fable');
+  assert.equal(flowModelsParser.serialize([9]), 'fable');
+  assert.equal(flowModelsParser.serialize([10, 0, 9]), 'deepseek,hydrogen,fable');
   assert.equal(flowModelsParser.parse(''), null);
   assert.equal(flowModelsParser.parse('0,1,2,3,4,5,6'), null);
   assert.equal(flowModelsParser.parse('deepseek,unknown,fable'), null);
   assert.equal(flowModelsParser.parse('0,99,2'), null);
   assert.deepEqual(flowModelsParser.defaultValue, [...DEFAULT_FLOW_MODELS]);
-  assert.equal(flowModelsParser.eq([9, 0, 8], [9, 0, 8]), true);
-  assert.equal(flowModelsParser.eq([9, 0, 8], [9, 0]), false);
-  assert.equal(flowModelsParser.eq([9, 0, 8], [9, 1, 8]), false);
+  assert.equal(flowModelsParser.eq([10, 0, 9], [10, 0, 9]), true);
+  assert.equal(flowModelsParser.eq([10, 0, 9], [10, 0]), false);
+  assert.equal(flowModelsParser.eq([10, 0, 9], [10, 1, 9]), false);
 });
 
 test('flowVelocityParser clamps to [0.5, 2] at 0.1 resolution', () => {

@@ -63,7 +63,7 @@ test('real wasm corrosive flow strips soft sandstone faster than hard iron-grani
   };
 
   const fable = runModel(5, 1020, 1);    // Astra on Plus (bursts -> 5h cooldowns -> 7d weekly cap)
-  const deepseek = runModel(9, 420, 1); // pay-as-you-go API (steady uncapped stream)
+  const deepseek = runModel(10, 420, 1); // pay-as-you-go API (steady uncapped stream)
   const hydro = runModel(0, 360, 1.5);  // Hydrogen high jet velocity stability & differential wear check
 
   assert.ok(fable.castleRemaining < fable.initialCastle, `Astra corroded castle (${fable.initialCastle} -> ${fable.castleRemaining})`);
@@ -252,7 +252,7 @@ test('load-bearing obstacles hold 100% dry, collapse when joints corrode, and re
 
     // Wet collapse: corroding the load-bearing joints drops a large share onto the floor.
     // DeepSeek's $20/month stream is sparse at the monthly particle scale, so run longer.
-    const wet = new FlowSimulation(9, 253, 500, id, 'native');
+    const wet = new FlowSimulation(10, 253, 500, id, 'native');
     try {
       for (let f = 0; f < 2160; f++) wet.step(1 / 60, 1.2);
       assert.ok(wet.getCollapsedShare() > 0.15,

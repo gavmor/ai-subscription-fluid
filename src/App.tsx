@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Code,
+  Accordion,
   Container,
   Divider,
   Group,
@@ -120,6 +121,8 @@ export function App() {
               <Title order={2}>Pouring ${budget} a Month into One Tank</Title>
             </div>
 
+            <Accordion variant="separated" multiple defaultValue={['budget']}>
+            <Accordion.Item value="budget"><Accordion.Control>The premise: one equal budget per provider</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               Suppose every model gets the same <strong>monthly budget</strong> — $20 or $200,
               toggle below — poured into one glass tank, each on the best plan that fits it and
@@ -134,7 +137,8 @@ export function App() {
               their ratio. Particle count is proportional to allocated monthly tokens on a 3:1
               uncached input/output ruler.
             </Text>
-
+            </Accordion.Panel></Accordion.Item>
+            <Accordion.Item value="physics"><Accordion.Control>Density, buoyancy and how to play</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               Particle mass—and therefore buoyancy—rises exponentially with{' '}
               <strong>Artificial Analysis Intelligence Index v5.1</strong> across a 6× span
@@ -145,16 +149,12 @@ export function App() {
               months from model spigots whose nozzle widths scale inversely with raw API price,
               or tilt your phone/tablet to steer gravity with the accelerometer.
             </Text>
-
-            <Switch
-              size="xs"
-              label="Google Ultra: third-party-apps pool (Hermes, OpenCode, …). Off = Antigravity pool, about 15–50× larger. Applies at $200/mo."
-              checked={googlePool === 'third-party'}
-              onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
-            />
+            </Accordion.Panel></Accordion.Item>
+            </Accordion>
 
             <TankExperiment
               googlePool={googlePool}
+              onGooglePoolChange={setPool}
               viewportActive={activeExperiment === 'tank'}
               onVisibilityRatio={onTankRatio}
               budget={budget}
@@ -182,6 +182,8 @@ export function App() {
               <Title order={2}>Usage Quotas and Composite Castle Bones</Title>
             </div>
 
+            <Accordion variant="separated" multiple defaultValue={['quotas']}>
+            <Accordion.Item value="quotas"><Accordion.Control>Two-tier quotas: 5-hour sessions inside a 7-day pool</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               A static tank shows how much fluid you own, not how it behaves under real workload
               throttling. Modern AI subscriptions enforce <strong>two-tier quotas</strong>: a{' '}
@@ -193,7 +195,8 @@ export function App() {
               the pay schedule: the whole month's dollar-equivalent volume at the same emit
               rate, no session or weekly wall — no lane wins by pouring faster.
             </Text>
-
+            </Accordion.Panel></Accordion.Item>
+            <Accordion.Item value="obstacles"><Accordion.Control>Composite obstacles and structures</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               To watch volume, two-tier lockouts, and capability interact across different kinds of
               work, the rig below pits configurable model lanes side-by-side over{' '}
@@ -209,7 +212,8 @@ export function App() {
               by narrow cut-stone necks) and a <em>keystone arch</em> (an unlocked arch span and
               citadel braced between stone piers by a central keystone).
             </Text>
-
+            </Accordion.Panel></Accordion.Item>
+            <Accordion.Item value="corrosion"><Accordion.Control>Corrosion power, the clock and the Prompt brush</Accordion.Control><Accordion.Panel>
             <Text className="prose">
               Each fluid&apos;s chemical corrosion power rises exponentially with intelligence on
               the exact same 6× curve (<Code>0.35 × 6^((intel − 38) / 24)</Code>): every drop of
@@ -224,6 +228,8 @@ export function App() {
               spent sludge clogging a cavity (<strong>Compact /clear</strong>)—mirrored across all
               active lanes for a controlled side-by-side comparison.
             </Text>
+            </Accordion.Panel></Accordion.Item>
+            </Accordion>
 
             <ContinuousFlow
               viewportActive={activeExperiment === 'flow'}
@@ -337,7 +343,9 @@ export function App() {
               </Table.ScrollContainer>
             </Paper>
 
-            <Alert variant="light" color="gray" radius="md" title="Scope & Caveats">
+            <Accordion variant="separated">
+            <Accordion.Item value="caveats"><Accordion.Control>Scope &amp; caveats</Accordion.Control><Accordion.Panel>
+            <Alert variant="light" color="gray" radius="md">
               <Text size="xs" lh={1.6}>
                 Google AI Ultra&apos;s third-party-apps pool (Hermes, OpenCode, …) is unpublished;
                 at $200 Google defaults to the user-reported ~$183.5 of list-price usage a month,
@@ -356,6 +364,8 @@ export function App() {
                 task benchmarks.
               </Text>
             </Alert>
+            </Accordion.Panel></Accordion.Item>
+            </Accordion>
           </Stack>
         </section>
 
@@ -468,6 +478,7 @@ function TankExperiment({
   allocation,
   onAllocationChange,
   googlePool,
+  onGooglePoolChange,
 }: {
   viewportActive: boolean;
   onVisibilityRatio: (ratio: number) => void;
@@ -476,6 +487,7 @@ function TankExperiment({
   allocation: Allocation;
   onAllocationChange: (allocation: Allocation) => void;
   googlePool: GooglePool;
+  onGooglePoolChange: (pool: GooglePool) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -755,6 +767,14 @@ function TankExperiment({
                   { label: '$200/mo', value: '200' },
                 ]}
                 aria-label="Monthly budget per model"
+              />
+              <Switch
+                size="xs"
+                label="Google: third-party-apps pool"
+                description={budget === 200 ? 'Off = Antigravity pool, ~15–50× larger' : 'Ultra only ($200/mo)'}
+                disabled={budget !== 200}
+                checked={googlePool === 'third-party'}
+                onChange={(e: { currentTarget: HTMLInputElement }) => onGooglePoolChange(e.currentTarget.checked ? 'third-party' : 'antigravity')}
               />
               <Switch
                 size="xs"

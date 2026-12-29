@@ -13,6 +13,9 @@ import {
 } from '../src/flowSimulation.ts';
 import { MODELS, planTerms, setGooglePool } from '../src/data.ts';
 
+const DEEPSEEK = MODELS.find((m) => m.name === 'DeepSeek')!;
+const FABLE = MODELS.find((m) => m.name === 'Fable')!;
+
 function mockModule() {
   const emitted: number[][] = [], gravity: number[][] = [], reactions: number[][] = [], drainMasks: number[] = [];
   let updates = 0, deleted = 0;
@@ -35,10 +38,10 @@ test('flow emits fluid downward, scales corrosion power exponentially with intel
   const mock = mockModule();
 
   const flow = new FlowSimulation(5); // Astra (intel 61)
-  const slowFlow = new FlowSimulation(9); // DeepSeek (intel 38)
+  const slowFlow = new FlowSimulation(10); // DeepSeek (intel 38)
   const ratio = modelCorrosionPower(62) / modelCorrosionPower(38);
   assert.ok(Math.abs(ratio - 6) < 1e-6, `6x span from intel 38 to 62 (got ${ratio})`);
-  const astraRatio = modelCorrosionPower(MODELS[5].intelligence) / modelCorrosionPower(MODELS[9].intelligence);
+  const astraRatio = modelCorrosionPower(MODELS[5].intelligence) / modelCorrosionPower(DEEPSEEK.intelligence);
   assert.equal(mock.reactions.length, 6, '3 obstacle reactions registered per simulation');
   for (let i = 0; i < 3; i++) {
     assert.ok(Math.abs(mock.reactions[i][2] / mock.reactions[i + 3][2] - astraRatio) < 1e-6,
@@ -124,14 +127,14 @@ test('subscription models enforce 5h session bursts nested inside a 7d weekly ca
 
 test('pay-as-you-go caps monthly only, at the dollar equivalent', () => {
   const mock = mockModule();
-  const spec = modelQuota(MODELS[9]);
+  const spec = modelQuota(DEEPSEEK);
   assert.equal(spec.payAsYouGo, true);
   assert.equal(spec.emitRate, 80, 'universal emit rate');
   assert.equal(spec.sessionParticles, spec.weekParticles, 'no session wall: whole month spendable');
   assert.equal(spec.sessionCooldownDuration, 0, 'no hourly cap');
   assert.ok(Math.abs(spec.weekWindow - WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH) < 1e-9, 'monthly window');
 
-  const flow = new FlowSimulation(9); // DeepSeek
+  const flow = new FlowSimulation(10); // DeepSeek
   try {
     let sawCooldown = false;
     let sawMonthlyCap = false;
@@ -228,8 +231,8 @@ test('applyBrush dispatches focus, clamped stir, and rock-safe compact (/clear) 
   }
 });
 test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, pay-as-you-go scales', () => {
-  const fable20 = modelQuota(MODELS[8], 20);
-  const fable200 = modelQuota(MODELS[8], 200);
+  const fable20 = modelQuota(FABLE, 20);
+  const fable200 = modelQuota(FABLE, 200);
   assert.equal(fable20.payAsYouGo, true, 'Fable at $20 is usage credits at list');
   assert.equal(fable200.payAsYouGo, false, 'Fable at $200 is Claude Ultra subscription');
   assert.ok(Math.abs(fable200.sessionsToExhaustWeek - 2) < 0.05, '50% cap drains weekly pool in 2 sessions');
@@ -237,7 +240,7 @@ test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, 
   const hydro200 = modelQuota(MODELS[0], 200);
   assert.ok(hydro200.weekParticles > fable200.weekParticles * 10, 'Hydrogen Ultra pool dwarfs capped Fable');
   setGooglePool('third-party');
-  const deepseek200 = modelQuota(MODELS[9], 200);
+  const deepseek200 = modelQuota(DEEPSEEK, 200);
   assert.equal(deepseek200.payAsYouGo, true);
 });
 
@@ -271,10 +274,10 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   assert.deepEqual(scrubShares([1, 0, 0], 0, 0.4), [0.4, 0.3, 0.3], 'zero ratio splits evenly');
   const alloc = defaultAllocation();
   assert.ok(Math.abs(shareFor(0, 20, alloc) - 1 / 3) < 1e-9, 'Google pool split in thirds');
-  assert.equal(shareFor(9, 20, alloc), 1, 'single-model provider holds whole budget');
-  assert.equal(shareFor(8, 20, alloc), 0, 'Fable not in Claude Pro pool');
-  assert.ok(Math.abs(shareFor(8, 200, alloc) - 1 / 4) < 1e-9, 'Fable joins Claude Ultra pool, four-way split with Haiku');
-  assert.ok(Math.abs(shareFor(13, 20, alloc) - 1 / 3) < 1e-9, 'Haiku in Claude Pro pool');
+  assert.equal(shareFor(10, 20, alloc), 1, 'single-model provider holds whole budget');
+  assert.equal(shareFor(9, 20, alloc), 0, 'Fable not in Claude Pro pool');
+  assert.ok(Math.abs(shareFor(9, 200, alloc) - 1 / 4) < 1e-9, 'Fable joins Claude Ultra pool, four-way split with Haiku');
+  assert.ok(Math.abs(shareFor(6, 20, alloc) - 1 / 3) < 1e-9, 'Haiku in Claude Pro pool');
   const four = scrubShares([0.25, 0.25, 0.25, 0.25], 1, 0.8);
   assert.ok(Math.abs(four[0] + four[1] - 0.8) < 1e-9 && Math.abs(four[2] - four[3]) < 1e-9, 'four-way scrub preserves both ratios');
   assert.equal(initialDollars(20), 140, 'seven providers x $20');
