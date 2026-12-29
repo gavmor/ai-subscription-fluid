@@ -8,6 +8,7 @@ import {
   SESSION_WINDOW_SECONDS,
   WEEK_WINDOW_SECONDS,
   WEEKS_PER_MONTH,
+  MONTH_WINDOW_SECONDS,
   modelCorrosionPower,
   modelQuota,
 } from '../src/flowSimulation.ts';
@@ -282,4 +283,19 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   assert.ok(Math.abs(four[0] + four[1] - 0.8) < 1e-9 && Math.abs(four[2] - four[3]) < 1e-9, 'four-way scrub preserves both ratios');
   assert.equal(initialDollars(20), 140, 'seven providers x $20');
   assert.equal(initialDollars(200), 1400);
+});
+
+test('all lanes share one month clock and reset together', () => {
+  mockModule();
+  const sub = new FlowSimulation(MODELS.findIndex((m) => m.name === 'Astra'));
+  const payg = new FlowSimulation(MODELS.findIndex((m) => m.name === 'DeepSeek'));
+  try {
+    const frames = Math.ceil(MONTH_WINDOW_SECONDS * 60) + 30;
+    for (let f = 0; f < frames; f++) { sub.step(1 / 60, 1); payg.step(1 / 60, 1); }
+    assert.equal(sub.getQuotaStatus().week, 1, 'subscription week counter resets at month boundary');
+    assert.equal(sub.getQuotaStatus().state, 'pouring');
+    assert.equal(payg.getQuotaStatus().state, 'pouring', 'pay-as-you-go refills at the same boundary');
+  } finally {
+    sub.destroy(); payg.destroy();
+  }
 });

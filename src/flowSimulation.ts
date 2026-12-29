@@ -58,6 +58,9 @@ export const SESSIONS_PER_WEEK = 6;
 export const WEEK_WINDOW_SECONDS = SESSION_WINDOW_SECONDS * SESSIONS_PER_WEEK;
 /** Weeks per month, for slicing a monthly plan into weekly quota. */
 export const WEEKS_PER_MONTH = 52 / 12;
+/** Simulated seconds per month: the common clock every lane shares.
+ *  Subscription weeks nest inside it; pay-as-you-go caps on it. */
+export const MONTH_WINDOW_SECONDS = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
 /** Particle volume per 1M exclusive-use tokens per simulated week. */
 export const WEEK_PARTICLES_PER_MILLION = 30; // at $20/month; $200 scales down 10x
 /** Peak burst emission rate (particles/sec) while subscription quota remains. */
@@ -202,6 +205,7 @@ export class FlowSimulation {
   private simH: number;
   private sessionElapsed = 0;
   private weekElapsed = 0;
+  private monthElapsed = 0;
   private sessionRemaining: number;
   private weekRemaining: number;
   private session = 1;
@@ -480,7 +484,8 @@ export class FlowSimulation {
         while (remDt > 1e-9) {
           const toSessionReset = this.quota.sessionWindow - this.sessionElapsed;
           const toWeekReset = this.quota.weekWindow - this.weekElapsed;
-          const slice = Math.min(remDt, toSessionReset, toWeekReset);
+          const toMonthReset = MONTH_WINDOW_SECONDS - this.monthElapsed;
+          const slice = Math.min(remDt, toSessionReset, toWeekReset, toMonthReset);
           const avail = Math.min(this.sessionRemaining, this.weekRemaining);
           if (avail > 0) {
             this.carry += this.quota.emitRate * slice;
@@ -498,8 +503,20 @@ export class FlowSimulation {
           }
           this.sessionElapsed += slice;
           this.weekElapsed += slice;
+          this.monthElapsed += slice;
           remDt -= slice;
-          if (this.weekElapsed >= this.quota.weekWindow - 1e-9) {
+          if (this.monthElapsed >= MONTH_WINDOW_SECONDS - 1e-9) {
+            // Common month boundary: every lane resets together.
+            this.monthElapsed = 0;
+            this.weekElapsed = 0;
+            this.sessionElapsed = 0;
+            this.week = 1;
+            this.session = 1;
+            this.weekRemaining = this.quota.weekParticles;
+            this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
+            this.weeklyLockoutStart = null;
+            this.carry = 0;
+          } else if (this.weekElapsed >= this.quota.weekWindow - 1e-9) {
             this.weekElapsed = 0;
             this.sessionElapsed = 0;
             this.week += 1;
