@@ -188,10 +188,12 @@ export function App() {
                     onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
                   />
                 </Group>
-                <Divider />
-                <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
               </Stack>
             </Paper>
+
+            <div className="sticky-shares">
+              <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
+            </div>
 
             <TankExperiment
               googlePool={googlePool}

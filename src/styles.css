@@ -556,3 +556,29 @@ footer a {
   border-color: var(--mantine-color-blue-6, #228be6);
   box-shadow: 0 0 0 2px var(--mantine-color-blue-6, #228be6);
 }
+
+/* Budget shares follow the reader: they govern the tank, the flow
+   quotas and the table, so they stick to the top of the viewport
+   instead of living only in the Scenario panel. */
+.sticky-shares {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+@media (pointer: coarse) {
+  .sticky-shares .alloc-bar {
+    height: 28px;
+    margin: 3px 0;
+  }
+
+  .sticky-shares .alloc-scrubber {
+    top: -4px;
+    height: 36px;
+  }
+}
