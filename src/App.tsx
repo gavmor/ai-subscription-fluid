@@ -52,6 +52,7 @@ export function App() {
   const [googlePool, setPool] = useState<GooglePool>('third-party');
   setGooglePool(googlePool);
   const [allocation, setAllocation] = useState<Allocation>(() => defaultAllocation());
+  const [scenarioOpen, setScenarioOpen] = useState(true);
 
   const syncActiveExperiment = useCallback(() => {
     const { tank, flow } = ratiosRef.current;
@@ -112,6 +113,58 @@ export function App() {
 
         <Divider />
 
+        <div className="sticky-shares scenario-topbar">
+          <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+              Scenario — ${budget}/mo · {intelMode === 'metalog' ? 'Metalog' : 'Mean'} · applies everywhere
+            </Text>
+            <button
+              type="button"
+              className="topbar-toggle"
+              aria-expanded={scenarioOpen}
+              onClick={() => setScenarioOpen((open) => !open)}
+            >
+              {scenarioOpen ? 'Collapse ▴' : 'Expand ▾'}
+            </button>
+          </Group>
+          {scenarioOpen && (
+            <Stack gap="sm" mt="xs">
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <SegmentedControl
+                  size="xs"
+                  value={String(budget)}
+                  onChange={(v: string) => setBudget(Number(v) as Budget)}
+                  data={[
+                    { label: '$20/mo', value: '20' },
+                    { label: '$200/mo', value: '200' },
+                  ]}
+                  aria-label="Monthly budget per provider"
+                />
+                <SegmentedControl
+                  size="xs"
+                  value={intelMode}
+                  onChange={(v: string) => { setIntelMode(v as IntelMode); setIntelModeState(v as IntelMode); }}
+                  data={[
+                    { label: 'Intelligence: Metalog', value: 'metalog' },
+                    { label: 'Mean', value: 'mean' },
+                  ]}
+                  aria-label="Intelligence representation"
+                />
+                <Switch
+                  size="xs"
+                  label="Google: third-party-apps pool"
+                  description={budget === 200 ? 'Off = Antigravity pool, ~15–50× larger' : 'Ultra only ($200/mo)'}
+                  disabled={budget !== 200}
+                  checked={googlePool === 'third-party'}
+                  onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
+                />
+              </Group>
+              <Divider />
+              <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
+            </Stack>
+          )}
+        </div>
+
         <section id="tank" class="article-section">
           <Stack gap="md">
             <div>
@@ -152,48 +205,6 @@ export function App() {
             </Accordion.Panel></Accordion.Item>
             </Accordion>
 
-
-            <Paper withBorder radius="md" p="sm" className="control-panel scenario-panel">
-              <Stack gap="sm">
-                <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                  <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                    Scenario — applies to both experiments
-                  </Text>
-                  <SegmentedControl
-                    size="xs"
-                    value={String(budget)}
-                    onChange={(v: string) => setBudget(Number(v) as Budget)}
-                    data={[
-                      { label: '$20/mo', value: '20' },
-                      { label: '$200/mo', value: '200' },
-                    ]}
-                    aria-label="Monthly budget per provider"
-                  />
-                  <SegmentedControl
-                    size="xs"
-                    value={intelMode}
-                    onChange={(v: string) => { setIntelMode(v as IntelMode); setIntelModeState(v as IntelMode); }}
-                    data={[
-                      { label: 'Intelligence: Metalog', value: 'metalog' },
-                      { label: 'Mean', value: 'mean' },
-                    ]}
-                    aria-label="Intelligence representation"
-                  />
-                  <Switch
-                    size="xs"
-                    label="Google: third-party-apps pool"
-                    description={budget === 200 ? 'Off = Antigravity pool, ~15–50× larger' : 'Ultra only ($200/mo)'}
-                    disabled={budget !== 200}
-                    checked={googlePool === 'third-party'}
-                    onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
-                  />
-                </Group>
-              </Stack>
-            </Paper>
-
-            <div className="sticky-shares">
-              <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
-            </div>
 
             <TankExperiment
               googlePool={googlePool}
