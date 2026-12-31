@@ -1,4 +1,4 @@
-import { MODELS, getIntelMode, monthlyTokens, planTerms, type Budget, type ModelFluid, INTEL_BINS } from './data';
+import { MODELS, getIntelMode, monthlyTokens, planTerms, poolModels, shareFor, type Allocation, type Budget, type ModelFluid, INTEL_BINS } from './data';
 import {
   FLOW_MAT_BONE,
   FLOW_MAT_FLUID,
@@ -128,6 +128,74 @@ export interface QuotaStatus {
   emittedTotal: number;
 }
 
+
+/** Quota for a lane spending `totalMonthlyTokens` (M) under one plan's cap shape. */
+export function quotaFromTokens(totalMonthlyTokens: number, budget: Budget, kind: 'subscription' | 'payg' | 'steady', sessionShare = 0.25): QuotaSpec {
+  const scale = WEEK_PARTICLES_PER_MILLION * (20 / budget);
+  const emitRate = BURST_PARTICLES_PER_SECOND;
+  if (kind !== 'subscription') {
+    const monthParticles = Math.round(totalMonthlyTokens * scale);
+    const monthWindow = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
+    return {
+      payAsYouGo: kind === 'payg', steady: kind === 'steady',
+      weekParticles: monthParticles, sessionParticles: monthParticles,
+      emitRate: monthParticles / monthWindow, sessionBurstDuration: monthWindow,
+      sessionCooldownDuration: 0, sessionsToExhaustWeek: 1, weeklyLockoutDuration: 0,
+      sessionWindow: monthWindow, weekWindow: monthWindow,
+    };
+  }
+  const weekParticles = Math.max(1, Math.round((totalMonthlyTokens / WEEKS_PER_MONTH) * scale));
+  const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, sessionShare));
+  const sessionParticles = Math.max(1, Math.min(weekParticles, Math.ceil(weekParticles * share)));
+  const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / emitRate);
+  const sessionCooldownDuration = Math.max(0, SESSION_WINDOW_SECONDS - sessionBurstDuration);
+  const fullSessions = Math.floor(weekParticles / sessionParticles);
+  const remainder = weekParticles - fullSessions * sessionParticles;
+  const exhaustTime = remainder > 0
+    ? fullSessions * SESSION_WINDOW_SECONDS + remainder / emitRate
+    : Math.max(0, fullSessions - 1) * SESSION_WINDOW_SECONDS + sessionBurstDuration;
+  return {
+    payAsYouGo: false, steady: false, weekParticles, sessionParticles, emitRate,
+    sessionBurstDuration, sessionCooldownDuration,
+    sessionsToExhaustWeek: weekParticles / sessionParticles,
+    weeklyLockoutDuration: Math.max(0, WEEK_WINDOW_SECONDS - exhaustTime),
+    sessionWindow: SESSION_WINDOW_SECONDS, weekWindow: WEEK_WINDOW_SECONDS,
+  };
+}
+
+export interface PlanLane {
+  provider: string;
+  plan: string;
+  /** Pool entries with budget share and monthly tokens (M) at that share. */
+  mix: { index: number; share: number; tokens: number }[];
+  totalTokens: number;
+  /** Token-weighted intelligence and corrosion power of the mix. */
+  intel: number;
+  power: number;
+  quota: QuotaSpec;
+}
+
+/**
+ * A heterogeneous plan lane: the whole budget spent across the provider's
+ * pool in slider proportions. Fluid volume and corrosion are token-weighted
+ * over the mix; the cap shape is the plan's (one shared pool).
+ */
+export function planLane(provider: string, budget: Budget, allocation: Allocation): PlanLane {
+  const mix = poolModels(provider, budget).map((index) => {
+    const share = shareFor(index, budget, allocation);
+    return { index, share, tokens: monthlyTokens(MODELS[index], budget) * share };
+  });
+  const totalTokens = mix.reduce((sum, e) => sum + e.tokens, 0);
+  const weight = (e: { tokens: number }) => (totalTokens > 0 ? e.tokens / totalTokens : 0);
+  const intel = mix.reduce((sum, e) => sum + weight(e) * MODELS[e.index].intelligence, 0);
+  const power = mix.reduce((sum, e) => sum + weight(e) * expectedCorrosionPower(MODELS[e.index]), 0);
+  const rep = MODELS[mix[0]?.index ?? 0];
+  const terms = planTerms(rep, budget);
+  const kind = terms.steady ? 'steady' : terms.payAsYouGo ? 'payg' : 'subscription';
+  const sessionShare = provider === 'Ollama Cloud' ? 1 : 0.25;
+  return { provider, plan: terms.plan, mix, totalTokens, intel, power, quota: quotaFromTokens(totalTokens, budget, kind, sessionShare) };
+}
+
 /**
  * Derives a model's two-tier quota parameters from treemap_deepseek.csv volume:
  * - Subscriptions enforce a 5-hour session burst cap (Tier 1) nested inside a 7-day weekly pool
@@ -245,13 +313,14 @@ export class FlowSimulation {
     compositionId: CompositionId = 'native',
     budget: Budget = 20,
     share = 1,
+    lane?: PlanLane,
   ) {
     this.simW = Math.max(120, Math.round(width));
     this.simH = Math.max(260, Math.round(height));
     this.obstacleId = obstacleId;
     this.compositionId = compositionId;
     const modelInfo = MODELS[this.model] ?? MODELS[0];
-    this.quota = modelQuota(modelInfo, budget, share);
+    this.quota = lane?.quota ?? modelQuota(modelInfo, budget, share);
     this.weekRemaining = this.quota.weekParticles;
     this.sessionRemaining = Math.min(this.quota.sessionParticles, this.weekRemaining);
 
@@ -321,7 +390,7 @@ export class FlowSimulation {
     if (preset.loadBearing) {
       Module._pvfs_build_springs_mask?.(sim, FLOW_SOLID_MASK, springRadius);
     }
-    const baseRate = BASE_CORROSION_RATE * (budget / 20) * expectedCorrosionPower(modelInfo);
+    const baseRate = BASE_CORROSION_RATE * (budget / 20) * (lane?.power ?? expectedCorrosionPower(modelInfo));
     for (const spec of OBSTACLE_MATERIALS) {
       Module._pvfs_set_reaction?.(
         sim,

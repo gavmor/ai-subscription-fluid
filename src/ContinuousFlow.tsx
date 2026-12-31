@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import GUI from 'lil-gui';
 import { useQueryState } from 'nuqs';
-import { MODELS, defaultAllocation, modelColor, modelRgb, planTerms, shareFor, type Allocation, type Budget } from './data';
+import { MODELS, PROVIDERS, defaultAllocation, modelColor, modelRgb, type Allocation, type Budget } from './data';
 import {
   CASTLE_NOZZLE_TOP,
   COMPOSITION_BY_ID,
@@ -34,7 +34,8 @@ import {
   OBSTACLE_BY_ID,
   OBSTACLE_MATERIALS,
   OBSTACLE_PRESETS,
-  modelCorrosionPower,
+  planLane,
+  type PlanLane,
   obstacleMaterialShares,
   type CompositionId,
   type FlowBrushMode,
@@ -45,7 +46,6 @@ import {
 import {
   compositionParser,
   flowBrushParser,
-  flowModelsParser,
   flowVelocityParser,
   obstacleParser,
 } from './searchParams';
@@ -53,9 +53,10 @@ import {
 const SOLID_SPEC_BY_MAT: (ObstacleMaterialSpec | undefined)[] = [];
 for (const spec of OBSTACLE_MATERIALS) SOLID_SPEC_BY_MAT[spec.id] = spec;
 
-const modelSelectData = (budget: Budget) => MODELS.map((m, i) => ({
-  value: String(i),
-  label: `${m.name} (${planTerms(m, budget).plan})`,
+const PROVIDER_NAMES = PROVIDERS.map((p) => p.name);
+const planSelectData = (budget: Budget, allocation: Allocation) => PROVIDER_NAMES.map((name) => ({
+  value: name,
+  label: `${name} (${planLane(name, budget, allocation).plan})`,
 }));
 
 const COMPOSITION_SELECT_DATA = COMPOSITION_PRESETS.map((p) => ({
@@ -75,13 +76,12 @@ const BRUSH_HINTS: Record<FlowBrushMode, string> = {
   compact: 'Swipe to vacuum spent fluid & sludge clogging a pit without touching fresh fluid or rock.',
 };
 
-const idx = (name: string) => MODELS.findIndex((m) => m.name === name);
-const LANE_PRESETS: readonly { label: string; models: readonly number[] }[] = [
-  { label: 'Solo (Hydrogen)', models: [idx('Hydrogen')] },
-  { label: 'Duel', models: [idx('DeepSeek'), idx('Astra')] },
-  { label: 'Default', models: [idx('DeepSeek'), idx('Hydrogen'), idx('Astra')] },
-  { label: 'Frontier', models: [idx('Neon'), idx('Astra'), idx('Fable')] },
-  { label: 'Ladder', models: [idx('Sonnet'), idx('Opus'), idx('Fable')] },
+const LANE_PRESETS: readonly { label: string; plans: readonly string[] }[] = [
+  { label: 'Solo (Google)', plans: ['Google'] },
+  { label: 'Duel', plans: ['compute.cheap', 'OpenAI'] },
+  { label: 'Default', plans: ['compute.cheap', 'Google', 'OpenAI'] },
+  { label: 'Frontier', plans: ['Google', 'OpenAI', 'Anthropic'] },
+  { label: 'All plans', plans: ['Google', 'OpenAI', 'Anthropic', 'compute.cheap', 'Mistral', 'Ollama Cloud'] },
 ];
 
 function packAbgr(r: number, g: number, b: number, a = 255): number {
@@ -176,8 +176,8 @@ interface BrushPointer {
   diamPctH: number;
 }
 
-function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
-  return laneModels.map(() => ({
+function initialLaneHuds(lanes: readonly unknown[]): LaneHud[] {
+  return lanes.map(() => ({
     integrity: 100,
     collapsed: 0,
     quota: {
@@ -192,8 +192,11 @@ function initialLaneHuds(laneModels: readonly number[]): LaneHud[] {
   }));
 }
 
-function makePalette(modelIdx: number): LanePalette {
-  const [fluidR, fluidG, fluidB] = modelRgb(MODELS[modelIdx]);
+function makePalette(lane: PlanLane): LanePalette {
+  const total = lane.totalTokens || 1;
+  const [fluidR, fluidG, fluidB] = [0, 1, 2].map((ch) =>
+    Math.round(lane.mix.reduce((sum, e) => sum + (e.tokens / total) * modelRgb(MODELS[e.index])[ch], 0)),
+  );
   const spentR = mixChannel(fluidR, 155, 0.52);
   const spentG = mixChannel(fluidG, 160, 0.52);
   const spentB = mixChannel(fluidB, 168, 0.52);
@@ -206,7 +209,7 @@ function makePalette(modelIdx: number): LanePalette {
     spentB,
     activePx: packAbgr(fluidR, fluidG, fluidB, 240),
     spentPx: packAbgr(spentR, spentG, spentB, 215),
-    color: modelColor(MODELS[modelIdx]),
+    color: MODELS[lane.mix[0]?.index ?? 0].color,
   };
 }
 
@@ -271,7 +274,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
     diamPctH: 20,
   });
 
-  const [models, setModels] = useQueryState('models', flowModelsParser);
+  const [plans, setPlans] = useState<string[]>(['compute.cheap', 'Google', 'OpenAI']);
   const [obstacle, setObstacle] = useQueryState('obstacle', obstacleParser);
   const [composition, setComposition] = useQueryState('composition', compositionParser);
   const [brush, setBrush] = useQueryState('brush', flowBrushParser);
@@ -281,8 +284,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
   const [fullscreen, setFullscreen] = useState(false);
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const inViewportRef = useRef(true);
-  const laneCount = Math.max(MIN_FLOW_LANES, Math.min(MAX_FLOW_LANES, models.length));
-  const modelsKey = models.join(',');
+  const laneCount = Math.max(MIN_FLOW_LANES, Math.min(MAX_FLOW_LANES, plans.length));
+  const plansKey = plans.join(',');
   const values = useRef({ velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount });
   values.current = { velocity, running, fullscreen, brush, mirrorBrush, viewportActive, laneCount };
 
@@ -320,8 +323,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
     return () => obs.disconnect();
   }, [onVisibilityRatio]);
 
-  const setLaneModel = (lane: number, value: number) => {
-    void setModels((prev) => {
+  const setLanePlan = (lane: number, value: string) => {
+    setPlans((prev) => {
       const next = [...prev];
       if (lane >= 0 && lane < next.length) next[lane] = value;
       return next;
@@ -329,16 +332,16 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
   };
 
   const addLane = () => {
-    void setModels((prev) => {
+    setPlans((prev) => {
       if (prev.length >= MAX_FLOW_LANES) return prev;
       const used = new Set(prev);
-      const nextModel = MODELS.findIndex((_, i) => !used.has(i));
-      return [...prev, nextModel >= 0 ? nextModel : prev.length % MODELS.length];
+      const next = PROVIDER_NAMES.find((name) => !used.has(name));
+      return [...prev, next ?? PROVIDER_NAMES[prev.length % PROVIDER_NAMES.length]];
     });
   };
 
   const removeLane = (lane: number) => {
-    void setModels((prev) => {
+    setPlans((prev) => {
       if (prev.length <= MIN_FLOW_LANES) return prev;
       return prev.filter((_, i) => i !== lane);
     });
@@ -452,27 +455,27 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       velocity,
       running,
       '+ Add lane': () => addLane(),
-      '− Remove last lane': () => removeLane(models.length - 1),
+      '− Remove last lane': () => removeLane(plans.length - 1),
       'Reset obstacles': () => setResetTick((t) => t + 1),
       'Exit full screen': () => void document.exitFullscreen(),
     };
-    const modelOptions = Object.fromEntries(MODELS.map((item, index) => [item.name, index]));
+    const planOptions = Object.fromEntries(PROVIDER_NAMES.map((name) => [name, name]));
     const obstacleOptions = Object.fromEntries(OBSTACLE_PRESETS.map((item) => [item.label, item.id]));
     const compositionOptions = Object.fromEntries(COMPOSITION_PRESETS.map((item) => [item.label, item.id]));
     const brushOptions = Object.fromEntries(BRUSH_OPTIONS.map((item) => [item.label, item.value]));
-    for (let i = 0; i < models.length; i++) {
-      const key = `model${i}`;
-      params[key] = models[i];
-      gui.add(params, key, modelOptions).name(models.length === 1 ? 'Model' : `Lane ${i + 1}`)
-        .onChange((value: number) => setLaneModel(i, value));
+    for (let i = 0; i < plans.length; i++) {
+      const key = `plan${i}`;
+      params[key] = plans[i];
+      gui.add(params, key, planOptions).name(plans.length === 1 ? 'Plan' : `Lane ${i + 1}`)
+        .onChange((value: string) => setLanePlan(i, value));
     }
-    if (models.length < MAX_FLOW_LANES) gui.add(params, '+ Add lane');
-    if (models.length > MIN_FLOW_LANES) gui.add(params, '− Remove last lane');
+    if (plans.length < MAX_FLOW_LANES) gui.add(params, '+ Add lane');
+    if (plans.length > MIN_FLOW_LANES) gui.add(params, '− Remove last lane');
     gui.add(params, 'obstacle', obstacleOptions).name('Obstacle').onChange((value: ObstacleId) => void setObstacle(value));
     gui.add(params, 'composition', compositionOptions).name('Composition').onChange((value: CompositionId) => void setComposition(value));
     gui.add(params, 'brush', brushOptions).name('Brush tool').onChange((value: FlowBrushMode) => void setBrush(value));
-    if (models.length > 1) {
-      gui.add(params, 'mirrorBrush').name(`Mirror ${models.length} lanes`).onChange((value: boolean) => setMirrorBrush(value));
+    if (plans.length > 1) {
+      gui.add(params, 'mirrorBrush').name(`Mirror ${plans.length} lanes`).onChange((value: boolean) => setMirrorBrush(value));
     }
     gui.add(params, 'velocity', 0.5, 2, 0.1).name('Inlet velocity').onChange((value: number) => void setVelocity(value));
     gui.add(params, 'running').name('Running').onChange((value: boolean) => setRunning(value));
@@ -480,7 +483,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
     gui.add(params, 'Exit full screen');
     if (window.innerWidth < 760 || window.innerHeight < 520) gui.close();
     return () => gui.destroy();
-  }, [fullscreen, modelsKey]);
+  }, [fullscreen, plansKey]);
 
   useLayoutEffect(() => {
     const el = canvas.current!;
@@ -490,16 +493,16 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
     const initH = isFs ? window.innerHeight : FLOW_HEIGHT;
     resizeCanvas(initW, initH);
 
-    const laneModels: readonly number[] = models.slice(0, MAX_FLOW_LANES);
-    const numLanes = laneModels.length;
-    const palettes = laneModels.map(makePalette);
-    const lanePowers = laneModels.map((idx) => modelCorrosionPower(MODELS[idx].intelligence).toFixed(2));
+    const lanes = plans.slice(0, MAX_FLOW_LANES).map((name) => planLane(name, budget, allocation));
+    const numLanes = lanes.length;
+    const palettes = lanes.map(makePalette);
+    const lanePowers = lanes.map((lane) => lane.power.toFixed(2));
     const isLoadBearing = Boolean(OBSTACLE_BY_ID[obstacle]?.loadBearing);
     const sludgePx = packAbgr(78, 72, 54, 240);
     const closedNozzlePx = packAbgr(128, 128, 128, 115);
 
     const paintLaneHudDom = (lane: number, integrity: number, collapsed: number, quota: QuotaStatus) => {
-      const mod = MODELS[laneModels[lane]];
+      const mod = MODELS[lanes[lane].mix[0]?.index ?? 0];
       const isSessionCooldown = quota.state === 'session_cooldown';
       const isWeeklyCap = quota.state === 'weekly_cap';
       const sessionColor = isWeeklyCap ? '#dc2626' : isSessionCooldown ? '#d97706' : mod.color;
@@ -508,8 +511,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const metaEl = hudMetaRefs.current[lane];
       if (metaEl) {
         metaEl.textContent = isLoadBearing && collapsed > 0
-          ? `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
-          : `intel ${mod.intelligence} · ${lanePowers[lane]}× · intact ${integrity}%`;
+          ? `mix intel ${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
+          : `mix intel ${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}%`;
       }
       const sessionFillEl = hudSessionFillRefs.current[lane];
       if (sessionFillEl) {
@@ -536,7 +539,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       }
     };
 
-    const initialHuds = initialLaneHuds(laneModels);
+    const initialHuds = initialLaneHuds(lanes);
     for (let lane = 0; lane < numLanes; lane++) {
       paintLaneHudDom(lane, initialHuds[lane].integrity, 0, initialHuds[lane].quota);
     }
@@ -708,7 +711,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const w = cur?.width ?? FLOW_WIDTH;
       const h = cur?.height ?? FLOW_HEIGHT;
       const laneW = Math.floor(w / numLanes);
-      simulations = laneModels.map((idx) => new FlowSimulation(idx, laneW, h, obstacle, composition, budget, shareFor(idx, budget, allocation)));
+      simulations = lanes.map((lane) => new FlowSimulation(lane.mix[0]?.index ?? 0, laneW, h, obstacle, composition, budget, 1, lane));
       simsRef.current = simulations;
       frame = requestAnimationFrame(draw);
     };
@@ -720,7 +723,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       for (const s of simulations) s.destroy();
       simsRef.current = [];
     };
-  }, [modelsKey, obstacle, composition, resetTick, budget, allocation, intelMode]);
+  }, [plansKey, obstacle, composition, resetTick, budget, allocation, intelMode]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -750,18 +753,24 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
             style={{ '--flow-lanes': String(laneCount) } as Record<string, string>}
             aria-hidden="true"
           >
-            {models.map((modelIdx, lane) => {
-              const mod = MODELS[modelIdx] ?? MODELS[0];
-              const pwr = modelCorrosionPower(mod.intelligence);
+            {plans.map((provider, lane) => {
+              const laneSpec = planLane(provider, budget, allocation);
+              const mod = MODELS[laneSpec.mix[0]?.index ?? 0];
+              const pwr = laneSpec.power;
               const statusText = 'POURING · S1 · 7d 100%';
               return (
                 <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
-                  <div class="flow-lane-title" style={{ color: mod.color }}>{mod.name} · {planTerms(mod, budget).plan}</div>
+                  <div class="flow-lane-title" style={{ color: mod.color }}>{provider} · {laneSpec.plan}</div>
+                  <div style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden', margin: '2px 12px' }} aria-hidden="true">
+                    {laneSpec.mix.map((e) => (
+                      <div key={e.index} style={{ width: `${laneSpec.totalTokens ? (e.tokens / laneSpec.totalTokens) * 100 : 0}%`, background: modelColor(MODELS[e.index]) }} />
+                    ))}
+                  </div>
                   <div
                     class="flow-lane-meta"
                     ref={(el) => { hudMetaRefs.current[lane] = el; }}
                   >
-                    intel {mod.intelligence} · {pwr.toFixed(2)}× · intact 100%
+                    mix intel {Math.round(laneSpec.intel)} · {pwr.toFixed(2)}× · intact 100%
                   </div>
                   <div class="flow-quota-bars">
                     <div class="flow-quota-row">
@@ -817,14 +826,14 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               </Group>
               <Group gap={6} wrap="wrap">
                 {LANE_PRESETS.map((preset) => {
-                  const active = preset.models.length === models.length
-                    && preset.models.every((m, i) => m === models[i]);
+                  const active = preset.plans.length === plans.length
+                    && preset.plans.every((m, i) => m === plans[i]);
                   return (
                     <Button
                       key={preset.label}
                       size="compact-xs"
                       variant={active ? 'light' : 'subtle'}
-                      onClick={() => void setModels([...preset.models])}
+                      onClick={() => setPlans([...preset.plans])}
                     >
                       {preset.label}
                     </Button>
@@ -842,8 +851,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
             </Group>
 
             <SimpleGrid cols={{ base: Math.min(laneCount, 2), sm: Math.min(laneCount, 3) }} spacing="xs">
-              {models.map((modelIdx, lane) => {
-                const mod = MODELS[modelIdx] ?? MODELS[0];
+              {plans.map((provider, lane) => {
+                const mod = MODELS[planLane(provider, budget, allocation).mix[0]?.index ?? 0];
                 return (
                   <NativeSelect
                     key={lane}
@@ -867,10 +876,10 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                       </Group>
                     }
                     styles={{ label: { width: '100%' } }}
-                    value={String(modelIdx)}
-                    data={modelSelectData(budget)}
+                    value={provider}
+                    data={planSelectData(budget, allocation)}
                     onChange={(e: { currentTarget: HTMLSelectElement }) =>
-                      setLaneModel(lane, Number(e.currentTarget.value))
+                      setLanePlan(lane, e.currentTarget.value)
                     }
                   />
                 );

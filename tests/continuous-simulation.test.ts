@@ -312,3 +312,17 @@ test('all lanes share one month clock and reset together', () => {
     sub.destroy(); payg.destroy();
   }
 });
+
+test('plan lanes spend the whole budget across the slider mix', async () => {
+  const { planLane } = await import('../src/flowSimulation.ts');
+  const { defaultAllocation, monthlyTokens, poolModels, shareFor } = await import('../src/data.ts');
+  const alloc = defaultAllocation();
+  for (const provider of ['Google', 'OpenAI', 'Anthropic']) {
+    const lane = planLane(provider, 20, alloc);
+    const expected = poolModels(provider, 20).reduce(
+      (sum, i) => sum + monthlyTokens(MODELS[i], 20) * shareFor(i, 20, alloc), 0);
+    assert.ok(Math.abs(lane.totalTokens - expected) < 1e-9, provider);
+    assert.ok(lane.quota.weekParticles > 0, provider);
+    assert.ok(lane.power > 0 && lane.intel > 0, provider);
+  }
+});
