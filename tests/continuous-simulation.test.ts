@@ -326,3 +326,17 @@ test('plan lanes spend the whole budget across the slider mix', async () => {
     assert.ok(lane.power > 0 && lane.intel > 0, provider);
   }
 });
+
+test('subscription session allowances always drain within their window', async () => {
+  const { planLane, SESSION_WINDOW_SECONDS } = await import('../src/flowSimulation.ts');
+  const { defaultAllocation } = await import('../src/data.ts');
+  for (const budget of [20, 200] as const) {
+    for (const provider of ['Google', 'OpenAI', 'Anthropic', 'Ollama Cloud']) {
+      const lane = planLane(provider, budget, defaultAllocation());
+      assert.ok(lane.quota.sessionBurstDuration <= SESSION_WINDOW_SECONDS / 2 + 1e-9,
+        `${provider} $${budget} burst ${lane.quota.sessionBurstDuration}`);
+      assert.ok(lane.quota.emitRate * SESSION_WINDOW_SECONDS >= lane.quota.sessionParticles,
+        `${provider} $${budget} cannot spend its session`);
+    }
+  }
+});

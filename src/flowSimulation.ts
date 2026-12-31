@@ -147,7 +147,11 @@ export function quotaFromTokens(totalMonthlyTokens: number, budget: Budget, kind
   const weekParticles = Math.max(1, Math.round((totalMonthlyTokens / WEEKS_PER_MONTH) * scale));
   const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, sessionShare));
   const sessionParticles = Math.max(1, Math.min(weekParticles, Math.ceil(weekParticles * share)));
-  const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / emitRate);
+  // Emit scales with lane volume so a session allowance always drains
+  // within half its window: cheap-token pools (Haiku/Luna) firehose
+  // rather than sitting on quota the pour rate can never spend.
+  const laneEmitRate = Math.max(emitRate, sessionParticles / (SESSION_WINDOW_SECONDS / 2));
+  const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / laneEmitRate);
   const sessionCooldownDuration = Math.max(0, SESSION_WINDOW_SECONDS - sessionBurstDuration);
   const fullSessions = Math.floor(weekParticles / sessionParticles);
   const remainder = weekParticles - fullSessions * sessionParticles;
@@ -155,7 +159,7 @@ export function quotaFromTokens(totalMonthlyTokens: number, budget: Budget, kind
     ? fullSessions * SESSION_WINDOW_SECONDS + remainder / emitRate
     : Math.max(0, fullSessions - 1) * SESSION_WINDOW_SECONDS + sessionBurstDuration;
   return {
-    payAsYouGo: false, steady: false, weekParticles, sessionParticles, emitRate,
+    payAsYouGo: false, steady: false, weekParticles, sessionParticles, emitRate: laneEmitRate,
     sessionBurstDuration, sessionCooldownDuration,
     sessionsToExhaustWeek: weekParticles / sessionParticles,
     weeklyLockoutDuration: Math.max(0, WEEK_WINDOW_SECONDS - exhaustTime),
@@ -204,58 +208,9 @@ export function planLane(provider: string, budget: Budget, allocation: Allocatio
  * - Pay-as-you-go caps at the dollar equivalent: same session share of its weekly dollar slice, same emit rate.
  */
 export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 1): QuotaSpec {
-  const scale = WEEK_PARTICLES_PER_MILLION * (20 / budget);
-  const weekParticles = Math.max(1, Math.round((monthlyTokens(model, budget) * allocShare / WEEKS_PER_MONTH) * scale));
   const terms = planTerms(model, budget);
-  // Commensurate caps: subscriptions share a uniform session share
-  // (0.25, Google's measured 5h/weekly ratio, unless a real cap is
-  // known: Fable 0.5, Ollama credits 1); pay-as-you-go caps monthly
-  // only, at the dollar equivalent of the subscription, paced evenly
-  // across the month. Subscriptions pour at the universal burst rate.
-  const emitRate = BURST_PARTICLES_PER_SECOND;
-  if (terms.payAsYouGo || terms.steady) {
-    // Monthly cap only, matching the pay schedule (or the hardware
-    // clock), paced evenly across the month: no session or weekly
-    // wall, no front-loaded lockout. Zero tokens stays zero.
-    const monthParticles = Math.round(monthlyTokens(model, budget) * allocShare * scale);
-    const monthWindow = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
-    return {
-      payAsYouGo: terms.payAsYouGo ?? false,
-      steady: terms.steady ?? false,
-      weekParticles: monthParticles,
-      sessionParticles: monthParticles,
-      emitRate: monthParticles / monthWindow,
-      sessionBurstDuration: monthWindow,
-      sessionCooldownDuration: 0,
-      sessionsToExhaustWeek: 1,
-      weeklyLockoutDuration: 0,
-      sessionWindow: monthWindow,
-      weekWindow: monthWindow,
-    };
-  }
-  const share = Math.max(1 / SESSIONS_PER_WEEK, Math.min(1, terms.sessionCapShare ?? 0.25));
-  const sessionParticles = Math.max(1, Math.min(weekParticles, Math.ceil(weekParticles * share)));
-  const sessionBurstDuration = Math.min(SESSION_WINDOW_SECONDS, sessionParticles / emitRate);
-  const sessionCooldownDuration = Math.max(0, SESSION_WINDOW_SECONDS - sessionBurstDuration);
-  const fullSessions = Math.floor(weekParticles / sessionParticles);
-  const remainder = weekParticles - fullSessions * sessionParticles;
-  const exhaustTime = remainder > 0
-    ? fullSessions * SESSION_WINDOW_SECONDS + remainder / emitRate
-    : Math.max(0, fullSessions - 1) * SESSION_WINDOW_SECONDS + sessionBurstDuration;
-  const weeklyLockoutDuration = Math.max(0, WEEK_WINDOW_SECONDS - exhaustTime);
-  return {
-    payAsYouGo: terms.payAsYouGo ?? false,
-    steady: false,
-    weekParticles,
-    sessionParticles,
-    emitRate,
-    sessionBurstDuration,
-    sessionCooldownDuration,
-    sessionsToExhaustWeek: weekParticles / sessionParticles,
-    weeklyLockoutDuration,
-    sessionWindow: SESSION_WINDOW_SECONDS,
-    weekWindow: WEEK_WINDOW_SECONDS,
-  };
+  const kind = terms.steady ? 'steady' : terms.payAsYouGo ? 'payg' : 'subscription';
+  return quotaFromTokens(monthlyTokens(model, budget) * allocShare, budget, kind, terms.sessionCapShare ?? 0.25);
 }
 
 /**
