@@ -40,7 +40,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
 - The initial tank is **$140 of inference**: an equal monthly budget
-  for each of seven providers, with a **$20/mo / $200/mo toggle** and
+  for each of eight providers, with a **$20/mo / $200/mo toggle** and
   **two-scrubber ratio-preserving sliders** splitting each multi-model
   provider's budget across its pool models (equal splits by default;
   drag a divider and the other shares keep their ratios), so no pool is

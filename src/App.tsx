@@ -393,8 +393,12 @@ export function App() {
                 by the allocation scrubbers; at $20 Fable is not
                 included on Claude Pro, so its budget buys usage credits at list price, and at
                 $200 it is capped at half of Claude Ultra&apos;s weekly pool; GPT-6.3 Astra reflects
-                pre-3×-allowance plan averages; Gemini Helium is omitted (quota weight
-                unmeasured). Volumes are allocated shares of one pool per provider, so they
+                pre-3×-allowance plan averages; Gemini Helium&apos;s quota weight is
+                unmeasured and modelled at Hydrogen&apos;s. Local RTX 3090: used card
+                ~$1,690 amortized over three years ($47/mo capital alone, so nothing at
+                the $20 budget) plus 450W at $0.30/kWh running Qwen4 35B at a measured
+                226 tok/s around the clock — full utilization, like every subscription
+                here, and time-capped with $56 of the $200 budget unspent. Volumes are allocated shares of one pool per provider, so they
                 sum to a purchasable bundle at the chosen split. The 6×
                 intelligence-to-density/corrosion mapping, three-tier castle hardness (
                 {OBSTACLE_MATERIALS.map((m) => `${m.label.toLowerCase()} ${m.wearMultiplier}×`).join(', ')}

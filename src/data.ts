@@ -115,6 +115,18 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Google', name: 'Helium', intelligence: 55, intelMetalog: [53.0202, 1.8371, -1.175], blendedPrice: 3, color: '#3a6bc2', terms: {
     20: { plan: 'Google AI Pro', tokensPerDollar: 8.7389 },
     200: { plan: 'Ultra 20x', tokensPerDollar: 15.8175 } } },
+  // Local RTX 3090 running Qwen4-35B-A3B (AA v5.1.1 Intel 24; hosted
+  // list $0.06/$0.36, blended $0.135). Used card ~$1,690 (Dec 2026
+  // eBay sold median) amortized over 36 months = $46.94/mo capital,
+  // which alone exceeds a $20 budget: zero tokens there, honestly.
+  // At $200: capital + 450W at $0.30/kWh running 24/7 = $144.14/mo,
+  // decode measured 226 tok/s (vLLM, MTP) = 585.8M output tokens/mo,
+  // x2.667 output-to-blended price ratio = 1,562M blended-equivalent.
+  // Full utilization assumed, like every subscription here; the
+  // remaining $56 of the $200 budget is unspent (time-capped).
+  { provider: 'Local RTX 3090', name: 'Qwen4 35B', intelligence: 24, intelMetalog: [24, 1.5, 0], blendedPrice: 0.135, color: '#b87333', terms: {
+    20: { plan: 'capital alone $47/mo: over budget', sessionCapShare: 1, tokensPerDollar: 0 },
+    200: { plan: 'card $1,690/36mo + electricity, 24/7', sessionCapShare: 1, tokensPerDollar: 7.8106 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -125,6 +137,7 @@ export const PROVIDERS: { name: string; color: string }[] = [
   { name: 'Mistral', color: '#e07b00' },
   { name: 'OpenRouter', color: '#5b5bd6' },
   { name: 'Ollama Cloud', color: '#4d4d4d' },
+  { name: 'Local RTX 3090', color: '#b87333' },
 ];
 
 /**
