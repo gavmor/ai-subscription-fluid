@@ -118,6 +118,7 @@ export function App() {
             <Text size="xs" fw={600} tt="uppercase" c="dimmed">
               ${budget}/mo · {intelMode === 'metalog' ? 'Metalog' : 'Mean'}
             </Text>
+            <MiniShares budget={budget} allocation={allocation} />
             <button
               type="button"
               className="topbar-toggle"
@@ -864,6 +865,27 @@ function TankExperiment({
         </Paper>
       </div>
     </Paper>
+  );
+}
+
+/** Teensy read-only echo of the allocation sliders, visible even when the topbar is collapsed. */
+function MiniShares({ budget, allocation }: { budget: Budget; allocation: Allocation }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 1 120px', minWidth: 48 }} aria-hidden="true">
+      {['Google', 'OpenAI', 'Anthropic'].map((provider) => (
+        <div key={provider} style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden' }}>
+          {poolModels(provider, budget).map((m) => (
+            <div
+              key={m.name}
+              style={{
+                width: `${shareFor(MODELS.indexOf(m), budget, allocation) * 100}%`,
+                background: modelColor(m),
+              }}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
