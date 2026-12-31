@@ -1,6 +1,6 @@
 # Volumes as fluid
 
-Thirteen AI models rendered as immiscible fluids in a tank.
+Seventeen AI models rendered as immiscible fluids in a tank.
 
 - **Particle count = volume**: each model's share of 22,000 particles is
   proportional to the hypothetical exclusive-use tokens an equal
@@ -39,7 +39,7 @@ Thirteen AI models rendered as immiscible fluids in a tank.
   shape and composition selectors, and shared speed/velocity sliders; it is an
   illustrative model, not a measured benchmark.
 - Colour is provider; opacity also encodes intelligence. Drag to stir.
-- The initial tank is **$140 of inference**: an equal monthly budget
+- The initial tank is **$160 of commitment**: an equal monthly budget
   for each of eight providers, with a **$20/mo / $200/mo toggle** and
   **two-scrubber ratio-preserving sliders** splitting each multi-model
   provider's budget across its pool models (equal splits by default;

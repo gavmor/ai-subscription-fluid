@@ -524,13 +524,15 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const statusEl = hudStatusRefs.current[lane];
       if (statusEl) {
         statusEl.style.color = statusColor;
-        statusEl.textContent = quota.state === 'payg'
-          ? 'PAYG · MONTHLY CAP'
-          : quota.state === 'pouring'
-            ? `POURING · S${quota.session} · 7d ${Math.round(quota.weekFraction * 100)}%`
-            : isSessionCooldown
-              ? `5h COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`
-              : `WEEKLY CAP ${quota.cooldownRemaining.toFixed(1)}s`;
+        statusEl.textContent = quota.state === 'empty'
+          ? 'OVER BUDGET · NO POUR'
+          : quota.state === 'payg'
+            ? 'PAYG · MONTHLY CAP'
+            : quota.state === 'pouring'
+              ? `POURING · S${quota.session} · 7d ${Math.round(quota.weekFraction * 100)}%`
+              : isSessionCooldown
+                ? `5h COOLDOWN ${quota.cooldownRemaining.toFixed(1)}s`
+                : `WEEKLY CAP ${quota.cooldownRemaining.toFixed(1)}s`;
       }
     };
 

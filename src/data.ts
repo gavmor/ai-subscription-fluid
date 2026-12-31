@@ -5,6 +5,8 @@ export interface PlanTerms {
   plan: string;
   /** True for pay-as-you-go API models (steady stream, no quota cooldown). */
   payAsYouGo?: boolean;
+  /** True for time-capped hardware (steady stream at hardware rate, no session/weekly wall). */
+  steady?: boolean;
   /** Share of a model's weekly budget spendable in one short (5h) burst session. */
   sessionCapShare?: number;
   /** False when the model is not in this plan's pool at all (Fable on Claude Pro: usage credits only, extra beyond the fee). */
@@ -124,9 +126,12 @@ export const MODELS: ModelFluid[] = [
   // x2.667 output-to-blended price ratio = 1,562M blended-equivalent.
   // Full utilization assumed, like every subscription here; the
   // remaining $56 of the $200 budget is unspent (time-capped).
+  // Pacing is steady at hardware rate: no 5h session, no 7d pool.
+  // Intelligence spread is assumed (a2 = 1.5), not fitted from the
+  // eight sources in intelligence-sources.md, which has no Qwen4 row.
   { provider: 'Local RTX 3090', name: 'Qwen4 35B', intelligence: 24, intelMetalog: [24, 1.5, 0], blendedPrice: 0.135, color: '#b87333', terms: {
-    20: { plan: 'capital alone $47/mo: over budget', sessionCapShare: 1, tokensPerDollar: 0 },
-    200: { plan: 'card $1,690/36mo + electricity, 24/7', sessionCapShare: 1, tokensPerDollar: 7.8106 } } },
+    20: { plan: 'capital alone $47/mo: over budget', steady: true, tokensPerDollar: 0 },
+    200: { plan: 'card $1,690/36mo + electricity, 24/7', steady: true, tokensPerDollar: 7.8106 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [

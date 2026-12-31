@@ -370,9 +370,13 @@ export function App() {
                             {pwr.toFixed(2)}×
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
-                            {q.payAsYouGo
-                              ? `monthly cap only · paced across the month`
-                              : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
+                            {q.weekParticles === 0
+                              ? `over budget · no pour`
+                              : q.steady
+                                ? `time-capped · paced across the month`
+                                : q.payAsYouGo
+                                  ? `monthly cap only · paced across the month`
+                                  : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
                           </Table.Td>
                         </Table.Tr>
                       );
@@ -398,7 +402,7 @@ export function App() {
                 ~$1,690 amortized over three years ($47/mo capital alone, so nothing at
                 the $20 budget) plus 450W at $0.30/kWh running Qwen4 35B at a measured
                 226 tok/s around the clock — full utilization, like every subscription
-                here, and time-capped with $56 of the $200 budget unspent. Volumes are allocated shares of one pool per provider, so they
+                here, and time-capped with $56 of the $200 budget unspent; its lane paces evenly at hardware rate with no session or weekly wall, and its intelligence spread is assumed, not fitted from the eight sources the other models use. Volumes are allocated shares of one pool per provider, so they
                 sum to a purchasable bundle at the chosen split. The 6×
                 intelligence-to-density/corrosion mapping, three-tier castle hardness (
                 {OBSTACLE_MATERIALS.map((m) => `${m.label.toLowerCase()} ${m.wearMultiplier}×`).join(', ')}

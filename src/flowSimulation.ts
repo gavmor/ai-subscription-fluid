@@ -88,6 +88,8 @@ export const FLOW_OBSTACLE_RECTS = buildObstacleRects('castle', 'native');
 export interface QuotaSpec {
   /** True for pay-as-you-go APIs (steady flow, no session or weekly cap). */
   payAsYouGo: boolean;
+  /** True for time-capped hardware (steady flow at hardware rate, no session or weekly cap). */
+  steady: boolean;
   /** Total equal-dollar particles allotted per simulated 7-day week. */
   weekParticles: number;
   /** Maximum particles spendable in a single 5-hour rolling burst session. */
@@ -108,7 +110,7 @@ export interface QuotaSpec {
   weekWindow: number;
 }
 
-export type QuotaState = 'payg' | 'pouring' | 'session_cooldown' | 'weekly_cap';
+export type QuotaState = 'payg' | 'pouring' | 'session_cooldown' | 'weekly_cap' | 'empty';
 
 export interface QuotaStatus {
   state: QuotaState;
@@ -143,13 +145,15 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
   // only, at the dollar equivalent of the subscription, paced evenly
   // across the month. Subscriptions pour at the universal burst rate.
   const emitRate = BURST_PARTICLES_PER_SECOND;
-  if (terms.payAsYouGo) {
-    // Monthly cap only, matching the pay schedule, paced evenly across
-    // the month: no session or weekly wall, no front-loaded lockout.
-    const monthParticles = Math.max(1, Math.round(monthlyTokens(model, budget) * allocShare * scale));
+  if (terms.payAsYouGo || terms.steady) {
+    // Monthly cap only, matching the pay schedule (or the hardware
+    // clock), paced evenly across the month: no session or weekly
+    // wall, no front-loaded lockout. Zero tokens stays zero.
+    const monthParticles = Math.round(monthlyTokens(model, budget) * allocShare * scale);
     const monthWindow = WEEK_WINDOW_SECONDS * WEEKS_PER_MONTH;
     return {
-      payAsYouGo: true,
+      payAsYouGo: terms.payAsYouGo ?? false,
+      steady: terms.steady ?? false,
       weekParticles: monthParticles,
       sessionParticles: monthParticles,
       emitRate: monthParticles / monthWindow,
@@ -173,6 +177,7 @@ export function modelQuota(model: ModelFluid, budget: Budget = 20, allocShare = 
   const weeklyLockoutDuration = Math.max(0, WEEK_WINDOW_SECONDS - exhaustTime);
   return {
     payAsYouGo: terms.payAsYouGo ?? false,
+    steady: false,
     weekParticles,
     sessionParticles,
     emitRate,
@@ -337,6 +342,17 @@ export class FlowSimulation {
 
   /** Current two-tier (5h session + 7d weekly) quota status for HUD display and nozzle state. */
   getQuotaStatus(): QuotaStatus {
+    if (this.quota.weekParticles === 0) {
+      return {
+        state: 'empty',
+        sessionFraction: 0,
+        weekFraction: 0,
+        cooldownRemaining: 0,
+        session: this.session,
+        week: this.week,
+        emittedTotal: this.emittedTotal,
+      };
+    }
     if (this.weekRemaining === 0) {
       const remaining = Math.max(0, this.quota.weekWindow - this.weekElapsed);
       const lockStart = this.weeklyLockoutStart ?? 0;

@@ -244,6 +244,20 @@ test('$200 budget switches plan tiers: Fable capped subscription, Google Ultra, 
   assert.equal(deepseek200.payAsYouGo, true);
 });
 
+test('local RTX 3090 paces steadily at hardware rate, and pours nothing at $20', () => {
+  const local = MODELS.find((m) => m.provider === 'Local RTX 3090');
+  const at200 = modelQuota(local, 200);
+  assert.equal(at200.steady, true);
+  assert.equal(at200.payAsYouGo, false, 'hardware is not pay-as-you-go');
+  assert.equal(at200.weeklyLockoutDuration, 0, 'no weekly wall on a card you own');
+  assert.equal(at200.sessionCooldownDuration, 0, 'no 5h session wall either');
+  assert.ok(Math.abs(at200.emitRate * MONTH_WINDOW_SECONDS - at200.weekParticles) < 1,
+    'even pacing across the whole month clock');
+  const at20 = modelQuota(local, 20);
+  assert.equal(at20.weekParticles, 0, 'capital alone busts $20: zero, not one particle');
+  assert.equal(at20.emitRate, 0);
+});
+
 test('Google third-party pool replaces only the $200 Google terms, by 15-55x', () => {
   for (const m of MODELS) {
     setGooglePool('antigravity');
