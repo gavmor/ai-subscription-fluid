@@ -377,7 +377,8 @@ export function App() {
                             {Math.round(shareFor(MODELS.indexOf(m), budget, allocation) * 100)}% · {Math.round(monthlyTokens(m, budget) * shareFor(MODELS.indexOf(m), budget, allocation))}
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
-                            {m.intelligence} ({Math.round(intelP10P90(m)[0])}–{Math.round(intelP10P90(m)[1])})
+                            <div>{m.intelligence} ({Math.round(intelP10P90(m)[0])}–{Math.round(intelP10P90(m)[1])})</div>
+                            <IntelSparkline model={m} />
                           </Table.Td>
                           <Table.Td ta="right" className="num-cell">
                             {pwr.toFixed(2)}×
@@ -390,6 +391,7 @@ export function App() {
                                 : q.payAsYouGo
                                   ? `monthly cap only · paced across the month`
                                   : `${q.sessionBurstDuration.toFixed(1)}s/5h · ${q.weeklyLockoutDuration.toFixed(1)}s 7d cap`}
+                            <PacingStrip quota={q} color={m.color} />
                           </Table.Td>
                         </Table.Tr>
                       );
@@ -862,6 +864,54 @@ function TankExperiment({
         </Paper>
       </div>
     </Paper>
+  );
+}
+
+/** Teensy density sparkline of a model's intelligence Metalog, shared 20-70 axis, tick = AA point. */
+function IntelSparkline({ model }: { model: (typeof MODELS)[number] }) {
+  const [a1, a2, a3] = model.intelMetalog;
+  const quantile = (u: number) => {
+    const logit = Math.log(u / (1 - u));
+    return a1 + a2 * logit + a3 * (u - 0.5) * logit;
+  };
+  const pts: [number, number][] = [];
+  let max = 0;
+  for (let i = 1; i < 60; i++) {
+    const u = i / 60;
+    const density = 1 / ((quantile(u + 0.001) - quantile(u - 0.001)) / 0.002);
+    pts.push([quantile(u), density]);
+    if (density > max) max = density;
+  }
+  const x = (v: number) => ((v - 20) / 50) * 90;
+  const path = pts.map(([v, d], i) => `${i ? 'L' : 'M'}${x(v).toFixed(1)} ${(15 - (d / max) * 14).toFixed(1)}`).join(' ');
+  return (
+    <svg width="90" height="16" viewBox="0 0 90 16" aria-hidden="true" style={{ display: 'block', marginLeft: 'auto' }}>
+      <path d={`${path} L${x(pts[58][0]).toFixed(1)} 16 L${x(pts[0][0]).toFixed(1)} 16 Z`} fill={model.color} opacity="0.35" />
+      <path d={path} fill="none" stroke={model.color} strokeWidth="1.4" />
+      <line x1={x(model.intelligence)} y1="2" x2={x(model.intelligence)} y2="16" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  );
+}
+
+/** Teensy quota-pacing strip: one simulated month, filled = pouring, faded = cooldown/lockout. */
+function PacingStrip({ quota, color }: { quota: ReturnType<typeof modelQuota>; color: string }) {
+  const cells: { on: boolean; opacity: number }[] = [];
+  for (let t = 0; t < 130; t++) {
+    if (quota.weekParticles === 0) cells.push({ on: false, opacity: 0.08 });
+    else if (quota.payAsYouGo || quota.steady) cells.push({ on: true, opacity: Math.max(0.15, Math.min(1, quota.emitRate / 80)) });
+    else {
+      const weekT = t % WEEK_WINDOW_SECONDS;
+      const sessionT = weekT % 5;
+      const locked = weekT >= WEEK_WINDOW_SECONDS - quota.weeklyLockoutDuration && quota.weeklyLockoutDuration > 0;
+      cells.push({ on: !locked && sessionT < quota.sessionBurstDuration, opacity: 1 });
+    }
+  }
+  return (
+    <svg width="90" height="8" viewBox="0 0 130 8" preserveAspectRatio="none" aria-hidden="true" style={{ display: 'block', marginLeft: 'auto', marginTop: 2 }}>
+      {cells.map((c, i) => (
+        <rect key={i} x={i} y="0" width="1" height="8" fill={color} opacity={c.on ? c.opacity : 0.15} />
+      ))}
+    </svg>
   );
 }
 
