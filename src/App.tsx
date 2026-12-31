@@ -874,12 +874,12 @@ function MiniShares({ budget, allocation }: { budget: Budget; allocation: Alloca
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 1 120px', minWidth: 48 }} aria-hidden="true">
       {['Google', 'OpenAI', 'Anthropic'].map((provider) => (
         <div key={provider} style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden' }}>
-          {poolModels(provider, budget).map((m) => (
+          {poolModels(provider, budget).map((i) => (
             <div
-              key={m.name}
+              key={MODELS[i].name}
               style={{
-                width: `${shareFor(MODELS.indexOf(m), budget, allocation) * 100}%`,
-                background: modelColor(m),
+                width: `${shareFor(i, budget, allocation) * 100}%`,
+                background: modelColor(MODELS[i]),
               }}
             />
           ))}
