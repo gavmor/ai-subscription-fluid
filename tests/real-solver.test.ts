@@ -141,12 +141,12 @@ test('three side-by-side comparison lanes run independently with distinct quota 
   const laneW = Math.floor(FLOW_WIDTH / FLOW_LANES);
   const lanes = DEFAULT_FLOW_MODELS.map((idx) => new FlowSimulation(idx, laneW, FLOW_HEIGHT));
   try {
-    // Run 3 seconds: DeepSeek is PAYG, Hydrogen is still pouring, Astra is already in 5h cooldown.
+    // Run 3 seconds: DeepSeek is PAYG pouring; Hydrogen and Astra have drained their session allowances into 5h cooldown.
     for (let f = 0; f < 180; f++) {
       for (const lane of lanes) lane.step(1 / 60, 1);
     }
     assert.equal(lanes[0].getQuotaStatus().state, 'pouring');
-    assert.equal(lanes[1].getQuotaStatus().state, 'pouring');
+    assert.equal(lanes[1].getQuotaStatus().state, 'session_cooldown');
     assert.equal(lanes[2].getQuotaStatus().state, 'session_cooldown');
 
     const fsLaneW = Math.floor(1920 / FLOW_LANES);
