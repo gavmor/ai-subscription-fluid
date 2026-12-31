@@ -116,7 +116,7 @@ export function App() {
         <div className="sticky-shares scenario-topbar">
           <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
             <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-              Scenario — ${budget}/mo · {intelMode === 'metalog' ? 'Metalog' : 'Mean'} · applies everywhere
+              ${budget}/mo · {intelMode === 'metalog' ? 'Metalog' : 'Mean'}
             </Text>
             <button
               type="button"
