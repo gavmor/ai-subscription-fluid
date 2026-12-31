@@ -74,3 +74,11 @@ test('obstacleParser, compositionParser, and flowBrushParser validate presets an
   assert.equal(flowBrushParser.parse('compact'), 'compact');
   assert.equal(flowBrushParser.parse('laser'), null);
 });
+
+test('flowPlansParser round-trips provider lanes', async () => {
+  const { flowPlansParser } = await import('../src/searchParams.ts');
+  assert.deepEqual(flowPlansParser.parse('anthropic,compute-cheap,local-rtx-3090'),
+    ['Anthropic', 'compute.cheap', 'Local RTX 3090']);
+  assert.equal(flowPlansParser.serialize(['Anthropic', 'Ollama Cloud']), 'anthropic,ollama-cloud');
+  assert.equal(flowPlansParser.parse('bogus'), null);
+});

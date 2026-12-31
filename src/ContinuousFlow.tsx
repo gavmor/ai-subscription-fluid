@@ -46,6 +46,7 @@ import {
 import {
   compositionParser,
   flowBrushParser,
+  flowPlansParser,
   flowVelocityParser,
   obstacleParser,
 } from './searchParams';
@@ -274,7 +275,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
     diamPctH: 20,
   });
 
-  const [plans, setPlans] = useState<string[]>(['compute.cheap', 'Google', 'OpenAI']);
+  const [plans, setPlans] = useQueryState('plans', flowPlansParser);
   const [obstacle, setObstacle] = useQueryState('obstacle', obstacleParser);
   const [composition, setComposition] = useQueryState('composition', compositionParser);
   const [brush, setBrush] = useQueryState('brush', flowBrushParser);
@@ -833,7 +834,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                       key={preset.label}
                       size="compact-xs"
                       variant={active ? 'light' : 'subtle'}
-                      onClick={() => setPlans([...preset.plans])}
+                      onClick={() => void setPlans([...preset.plans])}
                     >
                       {preset.label}
                     </Button>
