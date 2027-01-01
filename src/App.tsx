@@ -884,7 +884,7 @@ function TankExperiment({
 function MiniShares({ budget, allocation }: { budget: Budget; allocation: Allocation }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 1 120px', minWidth: 48 }} aria-hidden="true">
-      {['Google', 'OpenAI', 'Anthropic'].map((provider) => (
+      {PROVIDERS.filter((p) => poolModels(p.name, budget).length > 1).map((p) => p.name).map((provider) => (
         <div key={provider} style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden' }}>
           {poolModels(provider, budget).map((i) => (
             <div
