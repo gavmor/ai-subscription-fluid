@@ -295,7 +295,7 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   const four = scrubShares([0.25, 0.25, 0.25, 0.25], 1, 0.8);
   assert.ok(Math.abs(four[0] + four[1] - 0.8) < 1e-9 && Math.abs(four[2] - four[3]) < 1e-9, 'four-way scrub preserves both ratios');
   assert.equal(initialDollars(20), 180, 'nine providers x $20');
-  assert.equal(initialDollars(200), 1600);
+  assert.equal(initialDollars(200), 1800);
 });
 
 test('all lanes share one month clock and reset together', () => {
