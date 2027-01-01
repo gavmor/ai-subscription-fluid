@@ -776,6 +776,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                         {Math.round(laneSpec.intel)} · {pwr.toFixed(2)}× · intact 100%
                       </div>
                     </div>
+                    {!(laneSpec.quota.payAsYouGo || laneSpec.quota.steady) && (
                     <div class="flow-quota-row">
                       <span class="flow-quota-tag">5h</span>
                       <div class="flow-quota-track">
@@ -786,8 +787,9 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                         />
                       </div>
                     </div>
+                    )}
                     <div class="flow-quota-row">
-                      <span class="flow-quota-tag">7d</span>
+                      <span class="flow-quota-tag">{laneSpec.quota.payAsYouGo || laneSpec.quota.steady ? 'mo' : '7d'}</span>
                       <div class="flow-quota-track">
                         <div
                           class="flow-quota-fill"
