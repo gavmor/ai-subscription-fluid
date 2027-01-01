@@ -156,6 +156,13 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Meta', name: 'Muse Wonder', intelligence: 40, intelMetalog: [40, 1.5, 0], blendedPrice: 8, color: '#0082fb', terms: {
     20: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.125 },
     200: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.125 } } },
+  // Grok 5 (SpaceXSI, beta 2026-12-31): AA v5.1.1 Intel 60.
+  // List $2/$6 (blended $3); beta API pricing 50% off, modelled at
+  // the beta rate. X Subscription pool size is unpublished
+  // (multipliers only), so this is the API lane. Spread assumed.
+  { provider: 'SpaceXSI', name: 'Grok 5', intelligence: 60, intelMetalog: [60, 1.5, 0], blendedPrice: 3, color: '#111111', terms: {
+    20: { plan: 'API beta, 50% off list', payAsYouGo: true, tokensPerDollar: 0.6667 },
+    200: { plan: 'API beta, 50% off list', payAsYouGo: true, tokensPerDollar: 0.6667 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -168,6 +175,7 @@ export const PROVIDERS: { name: string; color: string }[] = [
   { name: 'Ollama Cloud', color: '#4d4d4d' },
   { name: 'Local RTX 3090', color: '#b87333' },
   { name: 'Meta', color: '#0082fb' },
+  { name: 'SpaceXSI', color: '#111111' },
 ];
 
 /**
