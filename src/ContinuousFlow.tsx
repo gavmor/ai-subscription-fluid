@@ -512,8 +512,8 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
       const metaEl = hudMetaRefs.current[lane];
       if (metaEl) {
         metaEl.textContent = isLoadBearing && collapsed > 0
-          ? `mix intel ${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
-          : `mix intel ${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}%`;
+          ? `${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}% (${collapsed}% fell)`
+          : `${Math.round(lanes[lane].intel)} · ${lanePowers[lane]}× · intact ${integrity}%`;
       }
       const sessionFillEl = hudSessionFillRefs.current[lane];
       if (sessionFillEl) {
@@ -761,19 +761,21 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
               const statusText = 'POURING · S1 · 7d 100%';
               return (
                 <div class="flow-lane-hud" key={`${lane}-${laneCount}`}>
-                  <div class="flow-lane-title" style={{ color: mod.color }}>{provider} · {laneSpec.plan}</div>
-                  <div style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden', margin: '2px 12px' }} aria-hidden="true">
+                  <div class="flow-lane-card">
+                  <div class="flow-lane-title" style={{ color: mod.color }}>{provider}</div>
+                  <div class="flow-lane-plan">{laneSpec.plan}</div>
+                  <div style={{ display: 'flex', height: 5, borderRadius: 2, overflow: 'hidden', margin: '3px 0' }} aria-hidden="true">
                     {laneSpec.mix.map((e) => (
                       <div key={e.index} style={{ width: `${laneSpec.totalTokens ? (e.tokens / laneSpec.totalTokens) * 100 : 0}%`, background: modelColor(MODELS[e.index]) }} />
                     ))}
                   </div>
-                  <div
-                    class="flow-lane-meta"
-                    ref={(el) => { hudMetaRefs.current[lane] = el; }}
-                  >
-                    mix intel {Math.round(laneSpec.intel)} · {pwr.toFixed(2)}× · intact 100%
-                  </div>
                   <div class="flow-quota-bars">
+                    <div class="flow-quota-row">
+                      <span class="flow-quota-tag">intel</span>
+                      <div class="flow-lane-meta" ref={(el) => { hudMetaRefs.current[lane] = el; }}>
+                        {Math.round(laneSpec.intel)} · {pwr.toFixed(2)}× · intact 100%
+                      </div>
+                    </div>
                     <div class="flow-quota-row">
                       <span class="flow-quota-tag">5h</span>
                       <div class="flow-quota-track">
@@ -801,6 +803,7 @@ export function ContinuousFlow({ viewportActive = true, onVisibilityRatio, budge
                     style={{ color: mod.color }}
                   >
                     {statusText}
+                  </div>
                   </div>
                   <div
                     class={`flow-brush-ring mode-${brush}`}
