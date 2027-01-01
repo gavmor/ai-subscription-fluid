@@ -28,7 +28,7 @@ import {
   requestMotionPermission,
 } from './accelerometer';
 import {
-  MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, type GooglePool,
+  MODELS, PROVIDERS, defaultAllocation, initialDollars, monthlyTokens, planTerms, setGooglePool, setMetaPool, type GooglePool, type MetaPool,
   poolModels, scrubShares, shareFor, spigotRadius, type Allocation, type Budget, modelColor, intelP10P90, setIntelMode, type IntelMode } from './data';
 import { FluidTank, TANK_HEIGHT, TANK_WIDTH, type FrameStats } from './fluid';
 import {
@@ -51,6 +51,8 @@ export function App() {
   const [intelMode, setIntelModeState] = useState<IntelMode>('metalog');
   const [googlePool, setPool] = useState<GooglePool>('third-party');
   setGooglePool(googlePool);
+  const [metaPool, setMetaPoolState] = useState<MetaPool>('third-party');
+  setMetaPool(metaPool);
   const [allocation, setAllocation] = useState<Allocation>(() => defaultAllocation());
   const [scenarioOpen, setScenarioOpen] = useState(true);
 
@@ -159,6 +161,13 @@ export function App() {
                   checked={googlePool === 'third-party'}
                   onChange={(e: { currentTarget: HTMLInputElement }) => setPool(e.currentTarget.checked ? 'third-party' : 'antigravity')}
                 />
+                <Switch
+                  size="xs"
+                  label="Meta: 3rd-party allowance (0)"
+                  description="Off = Meta Model API list prices"
+                  checked={metaPool === 'third-party'}
+                  onChange={(e: { currentTarget: HTMLInputElement }) => setMetaPoolState(e.currentTarget.checked ? 'third-party' : 'api')}
+                />
               </Group>
               <Divider />
               <AllocationSliders allocation={allocation} budget={budget} onChange={setAllocation} />
@@ -209,6 +218,7 @@ export function App() {
 
             <TankExperiment
               googlePool={googlePool}
+              metaPool={metaPool}
               viewportActive={activeExperiment === 'tank'}
               onVisibilityRatio={onTankRatio}
               budget={budget}
@@ -539,6 +549,7 @@ function TankExperiment({
   budget,
   allocation,
   googlePool,
+  metaPool,
   intelMode,
 }: {
   viewportActive: boolean;
@@ -546,6 +557,7 @@ function TankExperiment({
   budget: Budget;
   allocation: Allocation;
   googlePool: GooglePool;
+  metaPool: MetaPool;
   intelMode: IntelMode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -598,7 +610,7 @@ function TankExperiment({
   useEffect(() => {
     tankRef.current?.refreshPool();
     setSpent(0);
-  }, [googlePool]);
+  }, [googlePool, metaPool]);
 
   useEffect(() => {
     tankRef.current?.setAllocation(allocation);

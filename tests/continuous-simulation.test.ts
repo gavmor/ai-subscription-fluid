@@ -270,7 +270,7 @@ test('Google third-party pool replaces only the $200 Google terms, by 15-55x', (
       assert.ok(ratio > 15 && ratio < 55, `${m.name} ${ratio}`);
       assert.ok(Math.abs(planTerms(m, 200).tokensPerDollar - 183.5 / m.blendedPrice / 200) < 1e-9);
     } else {
-      assert.equal(ratio, 1, `${m.name} unchanged`);
+      assert.ok(ratio === 1 || (base200 === 0 && planTerms(m, 200).tokensPerDollar === 0), `${m.name} unchanged`);
     }
   }
 });
@@ -294,7 +294,7 @@ test('two-scrubber allocation preserves the other ratio and sums to one pool', a
   assert.ok(Math.abs(shareFor(6, 20, alloc) - 1 / 3) < 1e-9, 'Haiku in Claude Pro pool');
   const four = scrubShares([0.25, 0.25, 0.25, 0.25], 1, 0.8);
   assert.ok(Math.abs(four[0] + four[1] - 0.8) < 1e-9 && Math.abs(four[2] - four[3]) < 1e-9, 'four-way scrub preserves both ratios');
-  assert.equal(initialDollars(20), 160, 'eight providers x $20');
+  assert.equal(initialDollars(20), 180, 'nine providers x $20');
   assert.equal(initialDollars(200), 1600);
 });
 
@@ -339,4 +339,15 @@ test('subscription session allowances always drain within their window', async (
         `${provider} $${budget} cannot spend its session`);
     }
   }
+});
+
+test('Meta third-party allowance is zero; API terms price at list', async () => {
+  const { MODELS, planTerms, setMetaPool } = await import('../src/data.ts');
+  const ember = MODELS.find((m) => m.name === 'Muse Ember 1.1')!;
+  setMetaPool('third-party');
+  assert.equal(planTerms(ember, 20).tokensPerDollar, 0);
+  assert.equal(planTerms(ember, 200).tokensPerDollar, 0);
+  setMetaPool('api');
+  assert.ok(Math.abs(planTerms(ember, 20).tokensPerDollar - 1 / 0.14) < 0.001);
+  setMetaPool('third-party');
 });

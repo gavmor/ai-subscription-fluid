@@ -45,7 +45,16 @@ export function setGooglePool(pool: GooglePool): void {
   googlePool = pool;
 }
 
+export type MetaPool = 'third-party' | 'api';
+let metaPool: MetaPool = 'third-party';
+export function setMetaPool(pool: MetaPool): void { metaPool = pool; }
+
 export function planTerms(model: ModelFluid, budget: Budget): PlanTerms {
+  if (model.provider === 'Meta' && metaPool === 'third-party') {
+    // Muse Code subscription credentials are first-party only
+    // (attestation-enforced since 2026-10-29): third-party allowance 0.
+    return { plan: 'Muse Code sub · 3rd-party allowance 0', payAsYouGo: true, tokensPerDollar: 0 };
+  }
   if (budget === 200 && model.provider === 'Google' && googlePool === 'third-party') {
     return {
       plan: 'Ultra, third-party-apps pool',
@@ -132,6 +141,21 @@ export const MODELS: ModelFluid[] = [
   { provider: 'Local RTX 3090', name: 'Qwen4 35B', intelligence: 24, intelMetalog: [24, 1.5, 0], blendedPrice: 0.135, color: '#b87333', terms: {
     20: { plan: 'capital alone $47/mo: over budget', steady: true, tokensPerDollar: 0 },
     200: { plan: 'card $1,690/36mo + electricity, 24/7', steady: true, tokensPerDollar: 7.8106 } } },
+  // Meta: Muse Code subscription is first-party only, so the
+  // third-party allowance is exactly 0 (default view). API terms are
+  // Meta Model API Standard list (2026-12-31): Ember 1.1 $0.07/$0.35
+  // (AA v5.1.1 Intel 37), Spark 1.3 $1.25/$4.25 (no v5.1.1 score;
+  // 37 is its v5 score, labelled assumed), Wonder $4/$20 (Intel 40).
+  // Intelligence spreads assumed (a2 = 1.5), not fitted.
+  { provider: 'Meta', name: 'Muse Ember 1.1', intelligence: 37, intelMetalog: [37, 1.5, 0], blendedPrice: 0.14, color: '#0082fb', terms: {
+    20: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 7.1429 },
+    200: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 7.1429 } } },
+  { provider: 'Meta', name: 'Muse Spark 1.3', intelligence: 37, intelMetalog: [37, 1.5, 0], blendedPrice: 2, color: '#0082fb', terms: {
+    20: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.5 },
+    200: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.5 } } },
+  { provider: 'Meta', name: 'Muse Wonder', intelligence: 40, intelMetalog: [40, 1.5, 0], blendedPrice: 8, color: '#0082fb', terms: {
+    20: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.125 },
+    200: { plan: 'Meta Model API', payAsYouGo: true, tokensPerDollar: 0.125 } } },
 ];
 
 export const PROVIDERS: { name: string; color: string }[] = [
@@ -143,6 +167,7 @@ export const PROVIDERS: { name: string; color: string }[] = [
   { name: 'OpenRouter', color: '#5b5bd6' },
   { name: 'Ollama Cloud', color: '#4d4d4d' },
   { name: 'Local RTX 3090', color: '#b87333' },
+  { name: 'Meta', color: '#0082fb' },
 ];
 
 /**
